@@ -242,6 +242,9 @@ action_body_item:
 	| attr_group
 	| compile_assert_stmt
 	| covergroup_instantiation
+	// pssc extension (not in LRM B.5): functions declared in an action, for
+	// template-method test fixtures. Reported as a warning by the linker.
+	| function_decl
 	| annotation
 	| action_body_compile_if
 	| TOK_SEMICOLON

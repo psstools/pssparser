@@ -2554,6 +2554,22 @@
    "lrm": []
   },
   {
+   "id": "LINT412",
+   "name": "action-function",
+   "tier": "portability",
+   "family": "decl",
+   "since": "2026.2",
+   "status": "active",
+   "severity": "warning",
+   "aliases": [],
+   "replaced_by": [],
+   "default_enabled": true,
+   "minimal": false,
+   "summary": "A function is declared in an action",
+   "detail": "PSS 3.0 declares functions in packages and components only.  pssparser also accepts one in an action body, where it may read and write the action's fields, be inherited and overridden by a derived action, and be called as ``super.f()``.  Other tools reject the model.  Message: ``function 'arrange' is declared in action 'base_a'; functions in an action are a pssc extension``.  For a portable model, move the function to the component and pass the action's fields as arguments.",
+   "lrm": []
+  },
+  {
    "id": "LINT501",
    "name": "reg-width-no-access-function",
    "tier": "suspicious",

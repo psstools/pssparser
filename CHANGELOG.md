@@ -10,6 +10,17 @@ The LRM revisions this pssparser supports are listed in `README.md`, in
 `pssparser.SUPPORTED_LRM`, and on the second line of `pssparser --version`.
 Currently: **PSS 3.1** (Public Review Draft, 2026-08-28).
 
+## Unreleased
+
+### Added
+
+- Functions declared in an action (an extension, not in LRM B.5), for
+  template-method test fixtures: `function_decl` is an `action_body_item`.
+  The body is scoped in the action, so it sees the action's fields,
+  inherited functions and `super.f()`.
+- LINT412 `action-function` (portability, rules-version 2026.2): a warning
+  on each function declared in an action, since other tools reject it.
+
 ## 3.6.0 — one parse-and-link session, from C++, C and TypeScript
 
 ### Added

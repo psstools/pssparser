@@ -11,7 +11,7 @@ an LRM violation.  The core sets their ID where it raises them
 (lint-core-plan C7.3), so they declare no message ``patterns``; ``aliases``
 keep the retired ``PSS`` IDs.  (There were nine; ``LINT101`` became the error
 ``PSS130`` by ruling R22 and is a retired row in ``core_checker.py``.)  Those
-added since (LINT409-LINT411) have no alias and are not in ``minimal``.
+added since (LINT409-LINT412) have no alias and are not in ``minimal``.
 
 ID bands follow the rule families: ``LINT1xx`` constraint, ``2xx`` activity,
 ``3xx`` exec, ``4xx`` declarations and imports, ``5xx`` registers, ``6xx``
@@ -187,6 +187,26 @@ CORE_EMITTED: List[MarkerDef] = [
             "unset, and it has no default value``, with the field's "
             "declaration as a related location.  Give the field a value, or "
             "give it a default in the annotation's declaration."
+        ),
+    ),
+    MarkerDef(
+        id="LINT412",
+        name="action-function",
+        tier="portability",
+        family="decl",
+        since="2026.2",
+        severity="warning",
+        summary="A function is declared in an action",
+        detail=(
+            "PSS 3.0 declares functions in packages and components only.  "
+            "pssparser also accepts one in an action body, where it may "
+            "read and write the action's fields, be inherited and "
+            "overridden by a derived action, and be called as "
+            "``super.f()``.  Other tools reject the model.  Message: "
+            "``function 'arrange' is declared in action 'base_a'; "
+            "functions in an action are a pssc extension``.  For a "
+            "portable model, move the function to the component and pass "
+            "the action's fields as arguments."
         ),
     ),
     MarkerDef(

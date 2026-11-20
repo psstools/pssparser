@@ -356,6 +356,12 @@ protected:
     void reportDuplicateParams(ast::IFunctionPrototype *proto);
 
     /**
+     * Warn (LINT412) when a function is declared in an action body: a pssc
+     * extension, not PSS 3.0.
+     */
+    void reportActionFunction(ast::IFunctionPrototype *proto);
+
+    /**
      * Report giving `func_sym` a second implementation (functionImplementation
      * Conflict), at `proto`'s name. The contribution is still recorded.
      */

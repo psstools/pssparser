@@ -1,0 +1,7 @@
+// expect: LINT412 @ 4:19
+component pss_top {
+  action a {
+    function void arrange() { }
+    exec body { arrange(); }
+  }
+}

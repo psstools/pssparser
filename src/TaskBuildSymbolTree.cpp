@@ -789,6 +789,7 @@ void TaskBuildSymbolTree::visitFunctionDefinition(ast::IFunctionDefinition *i) {
     DEBUG_ENTER("visitFunctionDefinition %s", i->getProto()->getName()->getId().c_str());
 
     reportDuplicateParams(i->getProto());
+    reportActionFunction(i->getProto());
 
     ast::IScopeChild *ex_func_b = findSymbol(i->getProto()->getName()->getId());
     ast::ISymbolFunctionScope *func_sym = NodeKind::cast<ast::ISymbolFunctionScope>(ex_func_b);
@@ -1000,6 +1001,7 @@ void TaskBuildSymbolTree::visitFunctionPrototype(ast::IFunctionPrototype *i) {
     // all, so `function void f(int a, int a);` -- a prototype with no body --
     // was the one form that went entirely unchecked.
     reportDuplicateParams(i);
+    reportActionFunction(i);
 
     ast::IScopeChild *ex_func_b = findSymbol(i->getName()->getId());
     ast::ISymbolFunctionScope *func_sym = NodeKind::cast<ast::ISymbolFunctionScope>(ex_func_b);
@@ -1722,6 +1724,24 @@ void TaskBuildSymbolTree::reportDuplicateParams(ast::IFunctionPrototype *proto) 
 
     checkParamDefaultOrder(proto);
     checkPureQualifier(proto);
+}
+
+void TaskBuildSymbolTree::reportActionFunction(ast::IFunctionPrototype *proto) {
+    // The grammar admits a function in an action body, but PSS 3.0 does not
+    // (functions live in packages and components). Accepted as a pssc
+    // extension; LINT412 tells the user the model is not portable.
+    ast::IAction *action = NodeKind::cast<ast::IAction>(symbolScope()->getTarget());
+    if (!proto || !action) {
+        return;
+    }
+    Marker m(
+        "function '" + proto->getName()->getId() + "' is declared in action '"
+            + action->getName()->getId()
+            + "'; functions in an action are a pssc extension",
+        MarkerSeverityE::Warn,
+        proto->getName()->getLocation(),
+        "LINT412");
+    m_marker_l->marker(&m);
 }
 
 void TaskBuildSymbolTree::checkPureQualifier(ast::IFunctionPrototype *proto) {

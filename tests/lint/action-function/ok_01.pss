@@ -1,0 +1,7 @@
+// expect: none
+component pss_top {
+  function void arrange() { }
+  action a {
+    exec body { comp.arrange(); }
+  }
+}

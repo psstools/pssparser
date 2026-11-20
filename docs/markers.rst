@@ -1377,6 +1377,17 @@ An annotation leaves a field with no default unset
 
 The annotation gives no value to a field of its type that has no initializer, its base's and those ``extend annotation`` adds included.  7.13 is silent, and an unset data field takes its type's default value, so this is a warning rather than an error.  Message: ``annotation 'block_s' leaves field 'header' unset, and it has no default value``, with the field's declaration as a related location.  Give the field a value, or give it a default in the annotation's declaration.
 
+LINT412
+~~~~~~~
+
+**Severity:** warning
+
+**Name:** ``action-function``; **Tier:** portability; **Family:** decl
+
+A function is declared in an action
+
+PSS 3.0 declares functions in packages and components only.  pssparser also accepts one in an action body, where it may read and write the action's fields, be inherited and overridden by a derived action, and be called as ``super.f()``.  Other tools reject the model.  Message: ``function 'arrange' is declared in action 'base_a'; functions in an action are a pssc extension``.  For a portable model, move the function to the component and pass the action's fields as arguments.
+
 LINT501
 ~~~~~~~
 
