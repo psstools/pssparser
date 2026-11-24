@@ -126,7 +126,6 @@ def test_a_core_library_varargs_call():
     "function void put(list<string> l);\nimport target function put;",
     "function void put(list<chandle> l);\nimport target function put;",
     "function void put(map<int, int> m);\nimport target function put;",
-    "function void put(float64 f);\nimport target function put;",
     "import target function bit[128] get();",
     "struct p_s { int a; }\nfunction int sf(p_s p) { return p.a; }\n"
     "export target function sf;",
@@ -143,6 +142,7 @@ def test_an_illegal_import_or_export_type(decl):
     "function void put(e_e e, p_s p, array<int, 4> a, list<int> l);\n"
     "import target function put;",
     "import target function bit[64] get();",
+    "function float64 half(float32 f, float64 d);\nimport target function half;",
     "struct p_s { int a; }\nfunction int sf(const p_s p, float64 f) { return p.a; }\n"
     "export target function sf;",
 ])

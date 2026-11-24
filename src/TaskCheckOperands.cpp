@@ -893,6 +893,7 @@ bool TaskCheckOperands::importTypeOk(const ExprType &t, int32_t depth) {
             return intWidth(t) <= 64;
         case TypeKindE::Bool:
         case TypeKindE::Enum:
+        case TypeKindE::Float:  // not in 20.4.1 c; allowed (owner, F6.6f2)
         case TypeKindE::String:
         case TypeKindE::Chandle:
         case TypeKindE::Struct:

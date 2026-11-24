@@ -357,7 +357,7 @@ REPRESENTATIVE_MESSAGES = [
                "function may have (LRM 20.2.5, ruling R23)"),
     ("PSS137", "parameter 'v' of imported function 'put' has type bit[65], "
                "which an import cannot take (LRM 20.4.1 c)"),
-    ("PSS137", "imported function 'f' returns float, which an import cannot "
+    ("PSS137", "imported function 'f' returns bit[128], which an import cannot "
                "(LRM 20.4.1 c)"),
     ("PSS137", "parameter 'p' of exported function 'sf' is a struct, so it "
                "shall be declared const (LRM 20.4.2.1 g)"),

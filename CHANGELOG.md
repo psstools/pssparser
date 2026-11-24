@@ -21,6 +21,12 @@ Currently: **PSS 3.1** (Public Review Draft, 2026-08-28).
 - LINT412 `action-function` (portability, rules-version 2026.2): a warning
   on each function declared in an action, since other tools reject it.
 
+### Changed
+
+- PSS137 accepts `float32`/`float64` parameters and results of an imported
+  function. LRM 20.4.1 c does not list them; they are allowed as an extension,
+  as 20.4.2.1 allows them for an exported one.
+
 ## 3.6.0 — one parse-and-link session, from C++, C and TypeScript
 
 ### Added
