@@ -88,35 +88,7 @@ public:
      * Exposed separately for callers that have the resolved node in hand.
      */
     ast::IScopeChild *follow(ast::IScopeChild *sc) {
-        // The bound depth is a loop guard, not a real limit: a parameter
-        // bound to itself would otherwise spin here.
-        for (uint32_t depth=0; sc && depth<32; depth++) {
-            ast::IDataType *bound = 0;
-            if (ast::ITemplateGenericTypeParamDecl *g =
-                    NodeKind::cast<ast::ITemplateGenericTypeParamDecl>(sc)) {
-                bound = g->getDflt();
-            } else if (ast::ITemplateCategoryTypeParamDecl *c =
-                    NodeKind::cast<ast::ITemplateCategoryTypeParamDecl>(sc)) {
-                // Arguments are specialized as generic parameters, so this
-                // arm is reached only for a declaration that still carries
-                // its category -- but reading the same slot costs nothing and
-                // keeps the two kinds from behaving differently.
-                bound = c->getDflt();
-            } else {
-                return sc;
-            }
-
-            ast::IDataTypeUserDefined *ud =
-                NodeKind::cast<ast::IDataTypeUserDefined>(bound);
-            if (!ud || !ud->getType_id()) {
-                // Unbound, or bound to something that is not a type
-                // reference -- `S<int> : T` is not inheritable either way.
-                return 0;
-            }
-            sc = TaskResolveSymbolPathRef(m_dmgr, m_root).resolve(
-                ud->getType_id()->getTarget());
-        }
-        return sc;
+        return TaskResolveSymbolPathRef(m_dmgr, m_root).followBinding(sc);
     }
 
 private:

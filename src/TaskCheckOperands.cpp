@@ -1197,8 +1197,12 @@ void TaskCheckOperands::checkFieldType(ast::IField *i) {
     }
 
     // PSS141 -- 21.14.1: a register "can be instantiated only in a register
-    // group".
+    // group". A reference to a register instantiates nothing: an action may
+    // hold one (`ref reg_sized_c<32> r;`) to name the register it acts on.
     if (derivesFromCore(ts, "reg_base_c")) {
+        if (t.is_ref || elem.is_ref) {
+            return;
+        }
         ast::ITypeScope *owner = NodeKind::cast<ast::ITypeScope>(i->getParent());
         ast::IExtendType *ext = NodeKind::cast<ast::IExtendType>(i->getParent());
         if (ext && ext->getTarget() && ext->getTarget()->getTarget()) {

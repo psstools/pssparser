@@ -27,6 +27,10 @@
 #include "pssp/ast/ISymbolScope.h"
 #include "pssp/ast/ISymbolRefPath.h"
 #include "pssp/ast/ISymbolTypeScope.h"
+#include "pssp/ast/ITypeScope.h"
+#include "pssp/ast/IDataTypeUserDefined.h"
+#include "pssp/ast/ITemplateGenericTypeParamDecl.h"
+#include "pssp/ast/ITemplateCategoryTypeParamDecl.h"
 #include "pssp/ast/ISymbolDeclaration.h"
 #include "pssp/ast/IFunctionParamDecl.h"
 #include "pssp/ast/IGenericConstraintDeclBool.h"
@@ -161,20 +165,20 @@ public:
                     // so `scope` stayed on the *derived* type and the base's
                     // child index was applied to it. See known-issues CL-N4.
                     //
-                    // Resolved by re-entering resolve() on the super-type
-                    // reference rather than by calling TaskResolveSuperTypeRef:
-                    // that header includes this one. The difference shows up
-                    // only for a generic inheriting from one of its own type
-                    // parameters (`struct S<type T> : T`), where the binding
-                    // needs one more hop; such a name resolves to nothing here
-                    // rather than to the wrong thing.
+                    // The super type of a specialization of a generic that
+                    // inherits from its own type parameter
+                    // (`component W<component T> : T`, used as `W<base_c>`)
+                    // is the parameter; followBinding takes it to the
+                    // argument, as NameLookup did when it recorded the path.
+                    // Without that hop a name found in `base_c` from a
+                    // subtype of `W<base_c>` resolved to nothing.
                     DEBUG("Elem: Super");
                     ast::ISymbolTypeScope *scope_ts = scope.getT<ast::ISymbolTypeScope>();
                     ast::ITypeScope *ts = scope_ts?
                         NodeKind::cast<ast::ITypeScope>(scope_ts->getTarget()):0;
                     if (ts && ts->getSuper_t() && ts->getSuper_t()->getTarget()
                             && !ts->getSuper_cyclic()) {
-                        ret = resolve(ts->getSuper_t()->getTarget());
+                        ret = followBinding(resolve(ts->getSuper_t()->getTarget()));
                     } else {
                         DEBUG("No resolvable super type");
                         ret = 0;
@@ -223,6 +227,47 @@ public:
         DEBUG_LEAVE("resolve");
 
         return ret;
+    }
+
+    /**
+     * Map a resolved reference through template-parameter bindings: a
+     * parameter of a specialization is the type its argument names. Anything
+     * else is returned as is; an unbound parameter, or one bound to something
+     * that is not a type reference, is null.
+     *
+     * The one implementation of the hop: TaskResolveSuperTypeRef::follow
+     * delegates here, so a path's Super step and a super-type lookup cannot
+     * disagree.
+     */
+    ast::IScopeChild *followBinding(ast::IScopeChild *sc) {
+        // The bound depth is a loop guard, not a real limit: a parameter
+        // bound to itself would otherwise spin here.
+        for (uint32_t depth=0; sc && depth<32; depth++) {
+            ast::IDataType *bound = 0;
+            if (ast::ITemplateGenericTypeParamDecl *g =
+                    NodeKind::cast<ast::ITemplateGenericTypeParamDecl>(sc)) {
+                bound = g->getDflt();
+            } else if (ast::ITemplateCategoryTypeParamDecl *c =
+                    NodeKind::cast<ast::ITemplateCategoryTypeParamDecl>(sc)) {
+                // Arguments are specialized as generic parameters, so this
+                // arm is reached only for a declaration that still carries
+                // its category -- but reading the same slot costs nothing and
+                // keeps the two kinds from behaving differently.
+                bound = c->getDflt();
+            } else {
+                return sc;
+            }
+
+            ast::IDataTypeUserDefined *ud =
+                NodeKind::cast<ast::IDataTypeUserDefined>(bound);
+            if (!ud || !ud->getType_id()) {
+                // Unbound, or bound to something that is not a type
+                // reference -- `S<int> : T` is not inheritable either way.
+                return 0;
+            }
+            sc = resolve(ud->getType_id()->getTarget());
+        }
+        return sc;
     }
 
     template <class T> T *resolveT(const ast::ISymbolRefPath *ref) {

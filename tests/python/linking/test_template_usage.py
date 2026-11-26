@@ -337,6 +337,87 @@ def test_a_member_that_does_not_exist_is_still_reported():
     assert "nope" in res.output, res.describe()
 
 
+# A SUBTYPE of such a specialization (`D : W<base_c>`). NameLookup finds an
+# unqualified name of ``base_c`` by walking D -> W<base_c> -> T -> base_c, and
+# records it as a path of Super steps; replaying that path stopped on ``T``,
+# so the name was left unbound. A qualified name (`this.f()`) never replays a
+# path and worked. Reported by pssunit's "fixture as wrap" design.
+
+_WRAP = """
+    component base_c { int n; function void f() { } }
+    component W<component T> : T { }
+"""
+
+
+def test_subtype_of_a_parameter_super_type_calls_unqualified():
+    assert_clean([("t.pss", _WRAP + """
+        component D : W<base_c> { function void g() { f(); } }
+    """)])
+
+
+def test_subtype_of_a_parameter_super_type_calls_through_this():
+    assert_clean([("t.pss", _WRAP + """
+        component D : W<base_c> { function void g() { this.f(); } }
+    """)])
+
+
+def test_subtype_of_a_parameter_super_type_writes_unqualified_in_exec():
+    assert_clean([("t.pss", _WRAP + """
+        component D : W<base_c> { exec init_down { n = 1; } }
+    """)])
+
+
+def test_subtype_of_a_parameter_super_type_from_an_action():
+    assert_clean([("t.pss", _WRAP + """
+        component D : W<base_c> {
+            action A { exec body { comp.f(); comp.n = 2; } }
+        }
+    """)])
+
+
+def test_generic_calls_its_parameter_super_type_unqualified():
+    assert_clean([("t.pss", """
+        component base_c { int n; function void f() { } }
+        component W<component T> : T { function void g() { f(); } }
+        component D : W<base_c> { }
+    """)])
+
+
+def test_subtype_of_a_concrete_chain_calls_unqualified():
+    """Control: the same shape with no template."""
+    assert_clean([("t.pss", """
+        component base_c { int n; function void f() { } }
+        component W : base_c { }
+        component D : W { function void g() { f(); n = 1; } }
+    """)])
+
+
+def test_subtype_of_a_parameter_super_type_bound_to_a_subtype():
+    """The argument inherits the member from its own base: one more Super
+    step after the binding."""
+    assert_clean([("t.pss", _WRAP + """
+        component mid_c : base_c { }
+        component D : W<mid_c> { function void g() { f(); n = 1; } }
+    """)])
+
+
+def test_subtype_through_two_parameter_super_types():
+    """``W2<U> : W<U>``: the binding is followed twice."""
+    assert_clean([("t.pss", _WRAP + """
+        component W2<component U> : W<U> { }
+        component D : W2<base_c> { function void g() { f(); n = 1; } }
+    """)])
+
+
+def test_subtype_of_a_parameter_super_type_still_reports_a_missing_name():
+    """Control: following the binding must not make lookup succeed blindly."""
+    res = run_isolated([("t.pss", _WRAP + """
+        component D : W<base_c> { function void g() { nope(); } }
+    """)])
+    assert res.rc == 1, res.describe()
+    assert "nope" in res.output, res.describe()
+
+
 def test_a_parameter_super_type_works_through_a_second_generic():
     """The nested case, which failed for a second and separate reason.
 

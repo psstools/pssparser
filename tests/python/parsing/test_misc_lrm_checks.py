@@ -65,6 +65,11 @@ def comp(body, pre=""):
     ("channel_c<bit[8]> ch; channel_c<bool, 2> c2; channel_c<array<int, 2>> c3;", []),
     # F27
     ("reg_c<bit[32], READWRITE, 32> X;", ["PSS141"]),
+    # A reference to a register instantiates nothing (pssunit P8)
+    ("ref reg_sized_c<32> r;", []),
+    ("action A { ref reg_sized_c<32> r; }", []),
+    ("action A { ref reg_c<bit[32], READWRITE, 32> r; }", []),
+    ("action A { reg_c<bit[32], READWRITE, 32> X; }", ["PSS141"]),
     # F5
     ("struct s_s { rand chandle h; } s_s v;", ["PSS142"]),
     ("struct t_s { rand float64 f; } t_s v;", ["PSS142"]),
