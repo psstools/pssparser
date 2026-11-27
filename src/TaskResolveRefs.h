@@ -776,6 +776,16 @@ protected:
 
 public:
     /**
+     * True if `i` starts with the meta-name `pss_top` (unescaped) and
+     * nothing of that name is declared where it is written: the root
+     * component instance, which the tool chooses at elaboration (9.1).
+     * Such a path is left unlinked, its members found by name there, and
+     * TaskCheckRefsResolved does not report it.
+     */
+    static bool isRootMetaName(ast::IExprRefPathContext *i);
+
+public:
+    /**
      * A deliberately coarse classification of a type or an expression.
      *
      * There is no expression-type inference in this parser, and building a

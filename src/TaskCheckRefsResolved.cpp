@@ -20,6 +20,7 @@
  */
 #include "dmgr/impl/DebugMacros.h"
 #include "TaskCheckRefsResolved.h"
+#include "TaskResolveRefs.h"
 #include "pssp/ast/IAnnotation.h"
 #include "pssp/ast/IAnnotationParam.h"
 #include "pssp/ast/IDataTypeUserDefined.h"
@@ -160,9 +161,13 @@ void TaskCheckRefsResolved::visitExprRefPathContext(ast::IExprRefPathContext *i)
             ids.push_back((*it)->getId());
         }
     }
-    checkRef(ids, false,
-        (ids.size())?ids.front():0,
-        i->getTarget());
+    // `pss_top.<...>` with no `pss_top` declared is the root component,
+    // left unlinked on purpose (TaskResolveRefs::isRootMetaName).
+    if (i->getTarget() || !ids.size() || !TaskResolveRefs::isRootMetaName(i)) {
+        checkRef(ids, false,
+            (ids.size())?ids.front():0,
+            i->getTarget());
+    }
     // On into subscripts and call arguments.
     ast::VisitorBase::visitExprRefPathContext(i);
 }

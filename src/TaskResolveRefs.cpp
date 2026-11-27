@@ -2204,6 +2204,14 @@ void TaskResolveRefs::checkSuperStmt(ast::IScopeChild *stmt) {
     }
 }
 
+bool TaskResolveRefs::isRootMetaName(ast::IExprRefPathContext *i) {
+    // Asked after the lexical lookup of the first element missed (or, by
+    // TaskCheckRefsResolved, of a path left with no target), so a
+    // declaration named `pss_top` (a type, a field, a local) has won already.
+    const ast::IExprId *id = i->getHier_id()->getElems().at(0)->getId();
+    return id->getId() == "pss_top" && !id->getIs_escaped() && !i->getIs_super();
+}
+
 bool TaskResolveRefs::reportUseBeforeDecl(const ast::IExprId *id) {
     ast::IScopeChild *decl = m_ctxt->fwdDeclHint(id);
     if (!decl) {
@@ -2551,6 +2559,28 @@ void TaskResolveRefs::resolveExprRefPathContext(ast::IExprRefPathContext *i) {
                 "'this' is only valid inside a type: an action, component, "
                 "struct or other type body");
             DEBUG_LEAVE("visitExprRefPathContext -- this outside a type");
+            return;
+        }
+
+        // `pss_top`, where nothing of that name is declared, is the root
+        // component instance: a meta-name, whichever type the tool makes
+        // the root (9.1). Which type that is is decided at elaboration, not
+        // here, so the path is left unlinked -- no target -- and its members
+        // are resolved by name against the root there.
+        if (isRootMetaName(i)) {
+            // The arguments and subscripts are the model's own expressions,
+            // resolved where the path is written; only the callee is not
+            // known, so no argument has an expected type.
+            for (const ast::IExprMemberPathElemUP &elem : i->getHier_id()->getElems()) {
+                elem->setTarget(-1);
+                if (elem->getParams()) {
+                    visitCallArgs(elem->getParams(), 0);
+                }
+                for (const ast::IExprUP &s : elem->getSubscript()) {
+                    s->accept(m_this);
+                }
+            }
+            DEBUG_LEAVE("visitExprRefPathContext -- pss_top (root)");
             return;
         }
 
