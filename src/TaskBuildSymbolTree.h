@@ -130,6 +130,8 @@ public:
 
     virtual void visitConstraintStmtForall(ast::IConstraintStmtForall *i) override;
 
+    virtual void visitConstraintStmtDist(ast::IConstraintStmtDist *i) override;
+
     virtual void visitConstraintStmtForeach(ast::IConstraintStmtForeach *i) override;
 
     virtual void visitPackageScope(ast::IPackageScope *i) override;
