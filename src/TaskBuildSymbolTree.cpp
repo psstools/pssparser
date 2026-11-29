@@ -331,6 +331,16 @@ void TaskBuildSymbolTree::visitConstraintStmtForall(ast::IConstraintStmtForall *
     DEBUG_LEAVE("visitConstraintStmtForall");
 }
 
+void TaskBuildSymbolTree::visitConstraintStmtDist(ast::IConstraintStmtDist *i) {
+    // A dist declares nothing. Its DistItem and DistWeight nodes are
+    // ScopeChild, so the generated walk would hand them to visitScopeChild
+    // and append them to the enclosing type's scope, shifting the slot of
+    // every later constraint block (a foreach index after it was "left
+    // unbound", pssc bug 7).
+    DEBUG_ENTER("visitConstraintStmtDist");
+    DEBUG_LEAVE("visitConstraintStmtDist");
+}
+
 void TaskBuildSymbolTree::visitConstraintStmtForeach(ast::IConstraintStmtForeach *i) {
     DEBUG_ENTER("visitConstraintStmtForeach %p %p", i->getIdx(), i->getIt());
     /*

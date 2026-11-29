@@ -277,3 +277,30 @@ struct T {
 """
     # markers() counts the prepended import line; bindings() does not.
     assert markers(code) == [("error", 5, "'s' has no member named 'nosuch'")]
+
+
+# A `dist` declares nothing, but its items used to be added to the enclosing
+# type's scope, shifting every later constraint block by one slot per item:
+# a `foreach` index after it was "left unbound" (pssc bug 7).
+def test_foreach_index_after_a_dist():
+    code = """\
+component pss_top { action a {
+  rand bit[4] chs[3]; rand bit[3] prio;
+  constraint { dist prio in [ 0 , 7 ]; }
+  constraint { foreach (chs[i]) { i < 4; } }
+} }
+"""
+    assert check(code, "i") == [("i", 4, "ConstraintStmtField", 4)]
+
+
+def test_foreach_iterator_after_a_dist_in_the_same_block():
+    code = """\
+component pss_top { action a {
+  rand bit[4] chs[3]; rand bit[3] prio;
+  constraint {
+    dist prio in [ 0, 1..3 := 2, 7 :/ 1 ];
+    foreach (c : chs) { c < prio; }
+  }
+} }
+"""
+    assert check(code, "c") == [("c", 5, "ConstraintStmtField", 5)]
