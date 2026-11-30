@@ -6242,6 +6242,24 @@ void AstBuilderInt::syntaxError(
 			encl = describeEnclosing(parser->getContext());
 		}
 
+		// Bug 36: `cg_t cg(x);` in a component. `T name(` is only ever a
+		// covergroup instance, and Annex B (B.7) lets actions and structs
+		// hold one, not components. Say that rather than "expected ';'".
+		if (encl.kind == "component" && sym == "(" &&
+				rewritten.msg.rfind("expected ';' before ", 0) == 0) {
+			Token *name = previousDefaultToken(parser, tok_idx);
+			Token *type = name ? previousDefaultToken(parser,
+				static_cast<ssize_t>(name->getTokenIndex())) : nullptr;
+			if (type && symbolIsIdentifier(recognizer, name) &&
+					symbolIsIdentifier(recognizer, type)) {
+				rewritten.msg = "covergroup instance '" + name->getText()
+					+ "' cannot be declared";
+				rewritten.hint =
+					"covergroup instances belong in actions and structs (LRM B.7)";
+				have_fix = false;
+			}
+		}
+
 		Marker m(
 				withHint(contextualize(rewritten.msg, encl), rewritten.hint),
 				MarkerSeverityE::Error,
