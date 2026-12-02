@@ -535,8 +535,8 @@
     null
    ],
    "file": ".github/workflows/ci.yml",
-   "sha256": "8d6223074759ab215b159448a9d39dfb9ad560a96eaf2917b40afa9ff7862323",
-   "len": 78112
+   "sha256": "eae453a02a799a03d9f43b518c8e7e2feda518405f7e336c34fd2d6ae50eb65a",
+   "len": 78730
   },
   {
    "id": "yaml-map:.github/workflows/ci.yml",
@@ -546,8 +546,8 @@
     null
    ],
    "file": ".github/workflows/ci.yml",
-   "sha256": "420116c4e37c411d69b4d4c6eb49b951f8ab6e15915580ab4662261dc3765f67",
-   "len": 235348
+   "sha256": "0fa31d311e3b1d5ab1409cd3b45698ab454f2d63bf6e31fa25ad89b086c5642c",
+   "len": 235196
   },
   {
    "id": "yaml-file:.github/workflows/dco.yml",
