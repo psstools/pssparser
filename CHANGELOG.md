@@ -10,6 +10,12 @@ The LRM revisions this pssparser supports are listed in `README.md`, in
 `pssparser.SUPPORTED_LRM`, and on the second line of `pssparser --version`.
 Currently: **PSS 3.1** (Public Review Draft, 2026-08-28).
 
+## 3.7.1 — 3.7.0, published
+
+pssparser 3.7.0 was tagged but never published: npm refused the release's
+token, and PyPI publishes after npm. 3.7.1 is the same parser, released
+through npm trusted publishing. The 3.7.0 entries below are its changes.
+
 ## 3.7.0 — action functions and the pss_top root
 
 ### Added
