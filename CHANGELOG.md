@@ -10,10 +10,15 @@ The LRM revisions this pssparser supports are listed in `README.md`, in
 `pssparser.SUPPORTED_LRM`, and on the second line of `pssparser --version`.
 Currently: **PSS 3.1** (Public Review Draft, 2026-08-28).
 
-## Unreleased
+## 3.7.0 — action functions and the pss_top root
 
 ### Added
 
+- `pss_top` names the root component instance, whatever its type, where no
+  `pss_top` is declared: a path starting with it is left unlinked for the
+  tool to resolve against the root (`isRootMetaName`), not reported as
+  PSS002. A model's package function, such as an interrupt handler a host
+  calls, can reach the component tree this way.
 - Functions declared in an action (an extension, not in LRM B.5), for
   template-method test fixtures: `function_decl` is an `action_body_item`.
   The body is scoped in the action, so it sees the action's fields,
@@ -26,6 +31,21 @@ Currently: **PSS 3.1** (Public Review Draft, 2026-08-28).
 - PSS137 accepts `float32`/`float64` parameters and results of an imported
   function. LRM 20.4.1 c does not list them; they are allowed as an extension,
   as 20.4.2.1 allows them for an exported one.
+- `T name(` in a component, which can only be a covergroup instance, now
+  says that Annex B (B.7) allows a covergroup instance in actions and
+  structs, not components, instead of "expected ';' before '('".
+
+### Fixed
+
+- A name inherited through a template-parameter base resolves: a path's
+  `super` step follows a parameter binding, so a name found in `base_c` from
+  a subtype of `W<base_c>`, with `W<component T> : T`, links instead of
+  resolving to nothing.
+- PSS141 no longer refuses a `ref` field of a component type in an action
+  (`ref reg_sized_c<32> r;`): a reference instantiates nothing.
+- A `dist` constraint declares nothing: its items were added to the
+  enclosing type's scope, which shifted every later constraint block's slot
+  and left a `foreach` index after a `dist` unbound.
 
 ## 3.6.0 — one parse-and-link session, from C++, C and TypeScript
 
