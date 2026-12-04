@@ -75,6 +75,8 @@ def comp(body, pre=""):
     ("struct t_s { rand float64 f; } t_s v;", ["PSS142"]),
     ("solve function void initialize() { chandle c; randomize c; }", ["PSS142"]),
     ("struct s_s { rand int a; chandle h; } s_s v;", []),
+    # 7.1: string is a scalar type, so randomizable (Example 9); DT-STR.15
+    ('struct s_s { rand string s; rand list<string> l; } s_s v;', []),
     # F20
     ("solve function void initialize(addr_handle_t base) { yield; }", ["PSS143"]),
     ("exec init_down { yield; }", ["PSS143"]),

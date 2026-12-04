@@ -89,14 +89,15 @@ function void g() { int v; v = p::f().nosuchmeth(); }
 
 
 def test_the_body_of_an_extension_of_an_unknown_type_is_not_reported():
-    """Its names were never looked up; the target is the one report."""
+    """Its names were never looked up; the target is the one report:
+    PSS005, the 17.3 rule for an `extend` inside a component."""
     assert [c for _, c, _ in _errors("""
 component pss_top {
     extend component nosuch_c {
         action a_a { activity { do nosuch_a; } }
     }
 }
-""")] == ["PSS002"]
+""")] == ["PSS005"]
 
 
 @pytest.mark.parametrize("src", [

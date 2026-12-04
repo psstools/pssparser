@@ -874,6 +874,7 @@ cdef extern from "pssp/ast/IFactory.h" namespace "pssp::ast":
         IExprOpenRangeList *mkExprOpenRangeList(
                 )
         IExprOpenRangeValue *mkExprOpenRangeValue(
+                bool single,
                 IExprP lhs,
                 IExprP rhs)
         IExprRefName *mkExprRefName(
@@ -2041,6 +2042,9 @@ cdef extern from "pssp/ast/IExprOpenRangeList.h" namespace "pssp::ast":
 
 cdef extern from "pssp/ast/IExprOpenRangeValue.h" namespace "pssp::ast":
     cpdef cppclass IExprOpenRangeValue(IExpr):
+        bool getSingle()
+        
+        void setSingle(bool v)
         IExpr *getLhs()
         
         void setLhs(IExpr *v)

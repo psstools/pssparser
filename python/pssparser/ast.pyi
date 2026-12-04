@@ -365,6 +365,7 @@ class Factory(object):
     def mkExprNumber(self) -> 'ExprNumber': ...
     def mkExprOpenRangeList(self) -> 'ExprOpenRangeList': ...
     def mkExprOpenRangeValue(self,
+        single : bool,
         lhs : Expr,
         rhs : Expr) -> 'ExprOpenRangeValue': ...
     def mkExprRefName(self,
@@ -3178,12 +3179,13 @@ class ExprOpenRangeValue(Expr):
     
     PSS Example::
     
-        x in [5];           // lhs=5, rhs=null
-        x in [1..10];       // lhs=1, rhs=10
-        bins hi = [200..];  // lhs=200, rhs=null (bins only)
-        bins lo = [..10];   // lhs=null, rhs=10 (bins only)
+        x in [5];           // lhs=5, rhs=null, single=true
+        x in [1..10];       // lhs=1, rhs=10, single=false
+        bins hi = [200..];  // lhs=200, rhs=null, single=false (bins only)
+        bins lo = [..10];   // lhs=null, rhs=10, single=false (bins only)
     
     Attributes:
+        single: True for a single value (no `..`), false for any range
         lhs: The single value or lower bound; null only for a bins
             range written `..hi`
         rhs: The upper bound; null for a single value and for a

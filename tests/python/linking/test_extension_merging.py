@@ -332,9 +332,8 @@ component base_c { action base_a { rand int i; } }
 extend component base_c { extend action nosuch_a { } }
 component pss_top { base_c d; }
 """) == [(3, "PSS005",
-          "cannot extend unknown type 'nosuch_a' in 'base_c'; an extension "
-          "inside a component may extend only a type the component declares "
-          "(17.3)")]
+          "cannot extend unknown type 'nosuch_a' in 'base_c'; only the "
+          "component's own types may be extended (17.3)")]
 
 
 def test_nested_extension_duplicate_is_reported():
@@ -347,10 +346,12 @@ component pss_top { base_c d; }
 
 def test_in_component_extension_of_an_unknown_type():
     """F probes2/ext_nested2: was silent. The lookup failed quietly for an
-    `override action`, which is built as an Action now."""
+    `override action`, which is built as an Action now.
+    Inside a component the 17.3 rule applies (the name must be one of the
+    component's own types), reported as PSS005."""
     assert codes("""
 component pss_top { extend action nosuch_a { } }
-""") == [(2, "PSS002")]
+""") == [(2, "PSS005")]
 
 
 def test_extending_a_non_enum_as_an_enum_has_a_code():

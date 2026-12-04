@@ -1200,7 +1200,8 @@ ast::ICoverpointBins *AstBuilderInt::mkCoverpointBins(
 				}
 			}
 			bins->getRanges().push_back(ast::IExprOpenRangeValueUP(
-				m_factory->mkExprOpenRangeValue(lhs, rhs_e)));
+				m_factory->mkExprOpenRangeValue(
+					!(*it)->TOK_ELIPSIS(), lhs, rhs_e)));
 		}
 	}
 
@@ -1227,9 +1228,27 @@ ast::ICovergroupCoverpoint *AstBuilderInt::mkCovergroupCoverpoint(
 		name = m_factory->mkExprId(ctx->target->getText(), false);
 	}
 
+	ast::IExpr *target = ctx->target ? mkExpr(ctx->target) : 0;
+
+	// LRM 15.3.1 a: only a coverpoint on a single variable may omit its
+	// label; a coverpoint on any other expression must name itself.
+	if (!ctx->coverpoint_identifier() && target
+			&& !NodeKind::cast<ast::IExprRefPathContext>(target) && m_marker_l) {
+		ast::Location loc;
+		loc.fileid = m_file_id;
+		loc.lineno = ctx->target->start->getLine();
+		loc.linepos = ctx->target->start->getCharPositionInLine()+1;
+		loc.extent = ctxExtent(ctx->target);
+		Marker m(
+			"coverpoint on expression '" + ctx->target->getText()
+				+ "' requires a label (15.3.1)",
+			MarkerSeverityE::Error,
+			loc);
+		m_marker_l->marker(&m);
+	}
+
 	ast::ICovergroupCoverpoint *cp = m_factory->mkCovergroupCoverpoint(
-		name,
-		ctx->target ? mkExpr(ctx->target) : 0);
+		name, target);
 
 	if (ctx->data_type()) {
 		cp->setData_type(mkDataType(ctx->data_type()));
@@ -4761,7 +4780,7 @@ antlrcpp::Any AstBuilderInt::visitDist_directive(PSSParser::Dist_directiveContex
 		ast::IExpr *rlhs = rv->lhs ? mkExpr(rv->lhs) : nullptr;
 		ast::IExpr *rrhs = rv->rhs ? mkExpr(rv->rhs) : nullptr;
 		ast::IExprOpenRangeValue *range =
-			m_factory->mkExprOpenRangeValue(rlhs, rrhs);
+			m_factory->mkExprOpenRangeValue(!rrhs, rlhs, rrhs);
 
 		// The weight is optional; absent means the default weight of 1.
 		ast::IDistWeight *weight = nullptr;
@@ -8639,7 +8658,7 @@ ast::IExprOpenRangeList *AstBuilderInt::mkOpenRangeList(PSSParser::Open_range_li
 		for (auto *it : items) {
 			ast::IExpr *lhs = it->lhs ? mkExpr(it->lhs) : nullptr;
 			ast::IExpr *rhs = it->rhs ? mkExpr(it->rhs) : nullptr;
-			ast::IExprOpenRangeValue *value = m_factory->mkExprOpenRangeValue(lhs, rhs);
+			ast::IExprOpenRangeValue *value = m_factory->mkExprOpenRangeValue(!rhs, lhs, rhs);
 			ret->getValues().push_back(ast::IExprOpenRangeValueUP(value));
 		}
 	}

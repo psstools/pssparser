@@ -495,6 +495,7 @@ public:
 
     virtual void visitExprOpenRangeValue(ast::IExprOpenRangeValue *i) {
         m_expr = m_factory->mkExprOpenRangeValue(
+            i->getSingle(),
             (i->getLhs())?copy(i->getLhs()):0,
             (i->getRhs())?copy(i->getRhs()):0
         );

@@ -215,6 +215,7 @@ cdef class Factory(object):
     cpdef ExprNumber mkExprNumber(self)
     cpdef ExprOpenRangeList mkExprOpenRangeList(self)
     cpdef ExprOpenRangeValue mkExprOpenRangeValue(self,
+    bool single,
     Expr lhs,
     Expr rhs)
     cpdef ExprRefName mkExprRefName(self,
@@ -1456,6 +1457,7 @@ cdef class ExprOpenRangeValue(Expr):
     cdef ast_decl.IExprOpenRangeValue *asExprOpenRangeValue(self)
     @staticmethod
     cdef ExprOpenRangeValue mk(ast_decl.IExprOpenRangeValue *hndl, bool owned)
+    cpdef bool getSingle(self)
     cpdef Expr getLhs(self)
     cpdef Expr getRhs(self)
 

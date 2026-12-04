@@ -1103,7 +1103,10 @@ bool TaskCheckOperands::isConstExpr(ast::IExpr *e, int32_t depth) {
         return true;
     }
     if (ast::IField *f = NodeKind::cast<ast::IField>(decl)) {
-        return (f->getAttr() & ast::FieldAttr::Const) != ast::FieldAttr::NoFlags;
+        // A constant whose initializer this check cannot fold (a `pure`
+        // function call, 8.2) is left to the compiler, which folds it.
+        return (f->getAttr() & ast::FieldAttr::Const) != ast::FieldAttr::NoFlags
+            && (!f->getInit() || isConstExpr(f->getInit(), depth+1));
     }
     if (NodeKind::cast<ast::ITemplateValueParamDecl>(decl)) {
         // Bound only in a specialization; the generic's default says nothing.
@@ -1158,8 +1161,9 @@ void TaskCheckOperands::checkFieldType(ast::IField *i) {
             return;
         }
         ExprType r = (t.kind == TypeKindE::List) ? m_typer.elemType(t) : elem;
-        if (r.kind == TypeKindE::Chandle || r.kind == TypeKindE::Float
-                || r.kind == TypeKindE::String) {
+        // 7.1: "all scalar types except chandle, float32, and float64" --
+        // string is randomizable (Example 9).
+        if (r.kind == TypeKindE::Chandle || r.kind == TypeKindE::Float) {
             m_ctxt->addErrorMarker(i->getName()->getLocation(),
                 "rand field '%s' is of type %s, which is not randomizable (LRM 7.1)",
                 fname, r.describe().c_str());

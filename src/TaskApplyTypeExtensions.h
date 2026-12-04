@@ -92,6 +92,19 @@ protected:
     void seedCtxtScope(ResolveContext &ctxt);
 
     /**
+     * The component whose body holds the `extend` being visited, or null
+     * when it is written in a package. 17.3 limits such an extension to a
+     * type the component declares (see applyNestedExtension).
+     */
+    ast::ISymbolTypeScope *enclosingComponent();
+
+    /**
+     * Apply an `extend` written in a component body by the 17.3 rule.
+     * True when *ext* (an ISymbolExtendScope or IExtendEnum) was one.
+     */
+    bool applyInComponent(ast::IScopeChild *ext);
+
+    /**
      * Merge the body of one `extend` into the type it extends: members
      * first, then any `extend` nested in the body (LRM 17.3), whose target
      * may be one of those members.

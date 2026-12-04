@@ -293,8 +293,8 @@
     null
    ],
    "file": "ast/expr.yaml",
-   "sha256": "e89271dd1ee00613b8fc51d11612913f6c49c17c29a07c07101bc9ca91974be2",
-   "len": 94998
+   "sha256": "671dc02409e2d96fb4ce31ff88f67449e8eda55644fb68bb289c5dad7d3bb99c",
+   "len": 95356
   },
   {
    "id": "yaml-map:ast/expr.yaml",
@@ -304,8 +304,8 @@
     null
    ],
    "file": "ast/expr.yaml",
-   "sha256": "8489dc974aab06d9bdbd8979118e748fffcdea07ccc664eaffa3bd9084dac9b5",
-   "len": 221951
+   "sha256": "cc459ea6a4305ad3e2acfeb3232f5deadab4f35f18ec2481e6f0e28810bbbc51",
+   "len": 222925
   },
   {
    "id": "yaml-file:ast/extension.yaml",
@@ -1758,8 +1758,8 @@
    "id": "reflect-schema",
    "fn": "ReflectSchema",
    "args": [],
-   "sha256": "3d8f810bacb1811cff188101e2ccde6198af4024ef0676e5a6854fc70133863a",
-   "len": 42267
+   "sha256": "21a524bbf1be857745e0efcdac57a92f657f728e8bdbe77af10f739c5b08571a",
+   "len": 42324
   },
   {
    "id": "cel-functions",

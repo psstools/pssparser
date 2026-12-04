@@ -96,8 +96,39 @@ void TaskApplyTypeExtensions::seedCtxtScope(ResolveContext &ctxt) {
     }
 }
 
+ast::ISymbolTypeScope *TaskApplyTypeExtensions::enclosingComponent() {
+    if (!m_symtab_it || !m_symtab_it->hasScopes()) {
+        return 0;
+    }
+    ast::ISymbolTypeScope *ts = NodeKind::cast<ast::ISymbolTypeScope>(
+        m_symtab_it->getScope());
+    return (ts && NodeKind::cast<ast::IComponent>(ts->getTarget()))?ts:0;
+}
+
+/**
+ * An `extend` written directly in a component body resolves by the rule
+ * an `extend component` body already used (applyNestedExtension): the name
+ * is one of the component's own types. Resolved by ordinary lookup, a type
+ * inherited from a base component reported "unknown type 'base_a'; did you
+ * mean 'base_c'?", and a package's type or another component's was
+ * extended though 17.3 makes that illegal (LRM 3.1 Example 237).
+ */
+bool TaskApplyTypeExtensions::applyInComponent(ast::IScopeChild *ext) {
+    ast::ISymbolTypeScope *comp_s = enclosingComponent();
+    if (!comp_s) {
+        return false;
+    }
+    std::unique_ptr<ast::ISymbolRefPath> comp_p(m_symtab_it->getScopeSymbolPath());
+    applyNestedExtension(ext, comp_s, comp_p.get(), comp_s);
+    return true;
+}
+
 void TaskApplyTypeExtensions::visitExtendEnum(ast::IExtendEnum *i) {
     DEBUG_ENTER("visitExtendEnum");
+    if (applyInComponent(i)) {
+        DEBUG_LEAVE("visitExtendEnum - in a component");
+        return;
+    }
     ResolveContext ctxt(m_factory, m_marker_l, m_root);
     seedCtxtScope(ctxt);
     // report_unresolved=false: the marker below says the same thing with more
@@ -175,6 +206,11 @@ void TaskApplyTypeExtensions::visitSymbolExtendScope(ast::ISymbolExtendScope *i)
     if (ast_target->getTarget()->getElems().back()->getParams()) {
         applyInstanceExtension(i, ast_target, ctxt);
         DEBUG_LEAVE("visitSymbolExtendScope - instance extension");
+        return;
+    }
+
+    if (applyInComponent(i)) {
+        DEBUG_LEAVE("visitSymbolExtendScope - in a component");
         return;
     }
 
@@ -478,8 +514,8 @@ void TaskApplyTypeExtensions::applyNestedExtension(
         m_marker_l->marker(IMarkerUP(m_factory->mkMarker(
             std::string("cannot extend unknown ") + kind + " '"
                 + tid->getElems().back()->getId()->getId() + "' in '"
-                + target_s->getName() + "'; an extension inside a component "
-                + "may extend only a type the component declares (17.3)",
+                + target_s->getName() + "'; only the component's own types "
+                + "may be extended (17.3)",
             MarkerSeverityE::Error,
             loc)).get());
         return;

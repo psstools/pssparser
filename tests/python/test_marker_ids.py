@@ -68,8 +68,8 @@ REPRESENTATIVE_MESSAGES = [
                "must be unique across the enum and all its extensions (7.5.1)"),
     ("PSS005", "cannot extend unknown type 'Foo'"),
     ("PSS005", "cannot extend unknown enum 'MyEnum'"),
-    ("PSS005", "cannot extend unknown type 'a' in 'C'; an extension inside a "
-               "component may extend only a type the component declares (17.3)"),
+    ("PSS005", "cannot extend unknown type 'a' in 'C'; only the component's "
+               "own types may be extended (17.3)"),
     ("PSS005", "cannot extend 'x': it is not an extendable type"),
     ("PSS005", "cannot extend 's' as an enum: it is not an enum type"),
     ("PSS019", "cannot import function 'f' here: it is declared in component "

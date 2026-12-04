@@ -1,6 +1,7 @@
 // Nested: an empty extension inside a package and a component, an empty
-// constraint block in a struct, and an extension of a struct.
-// expect: LINT405 @ 6:5, LINT405 @ 9:3, LINT405 @ 12:5
+// constraint block in a struct, and an extension of a struct the component
+// declares (17.3: a component may extend only its own types).
+// expect: LINT405 @ 7:5, LINT405 @ 10:3, LINT405 @ 13:5
 package cfg_pkg {
   struct cfg_s { rand bit[4] w;
     constraint { }
@@ -9,5 +10,6 @@ package cfg_pkg {
   extend enum mode_e { }
 }
 component pss_top {
-    extend struct cfg_pkg::cfg_s { }
+    extend struct loc_s { }
+    struct loc_s { rand bit[4] w; }
 }

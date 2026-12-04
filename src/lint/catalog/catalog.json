@@ -190,7 +190,7 @@
    "default_enabled": true,
    "minimal": false,
    "summary": "Cannot extend unknown type or enum",
-   "detail": "An ``extend`` declaration targets a type or enum that does not exist, or a name that is not a type of the kind extended.  Messages include patterns such as:\n\n* ``cannot extend unknown type 'Foo'``\n* ``cannot extend unknown enum 'MyEnum'``\n* ``cannot extend unknown type 'a' in 'C'; an extension inside a component may extend only a type the component declares (17.3)``\n* ``cannot extend 'x': it is not an extendable type``\n* ``cannot extend 's' as an enum: it is not an enum type``\n\nEnsure the base type is declared before or alongside the extend block.",
+   "detail": "An ``extend`` declaration targets a type or enum that does not exist, or a name that is not a type of the kind extended.  Messages include patterns such as:\n\n* ``cannot extend unknown type 'Foo'``\n* ``cannot extend unknown enum 'MyEnum'``\n* ``cannot extend unknown type 'a' in 'C'; only the component's own types may be extended (17.3)``\n* ``cannot extend 'x': it is not an extendable type``\n* ``cannot extend 's' as an enum: it is not an enum type``\n\nEnsure the base type is declared before or alongside the extend block.",
    "lrm": []
   },
   {
@@ -830,7 +830,7 @@
    "default_enabled": true,
    "minimal": false,
    "summary": "Invalid coverage reference",
-   "detail": "A cross crosses coverpoints of its covergroup, or variables, each of which is an implicit coverpoint (15.1 d, 15.4).  A bin written ``bins b = cp with (...)`` names its own coverpoint (15.3.3.3), and a cross bin its own cross (15.4.3).  Messages:\n\n* ``cross 'X' names 'f', which is not a coverpoint or a data field (15.4)``\n* ``bins 'b' names 'a', which is not its own coverpoint 'c' (15.3.3.3)``\n* ``bins 'b' names 'Y', which is not its own cross 'X' (15.4.3)``\n\nA name that is not declared at all is PSS002.",
+   "detail": "A cross crosses coverpoints of its covergroup, or variables, each of which is an implicit coverpoint (15.1 d, 15.4).  A bin written ``bins b = cp with (...)`` names its own coverpoint (15.3.3.3), and a cross bin its own cross (15.4.3).  Messages:\n\n* ``cross 'X' names 'f', which is not a coverpoint or a data field (15.4)``\n* ``bins 'b' names 'a', which is not its own coverpoint 'c' (15.3.3.3)``\n* ``bins 'b' names 'Y', which is not its own cross 'X' (15.4.3)``\n* ``coverpoint on expression 'a+1' requires a label (15.3.1)`` -- only a coverpoint on a single variable takes that variable's name; any other must be labeled ``cp: coverpoint a + 1``\n\nA name that is not declared at all is PSS002.",
    "lrm": []
   },
   {
@@ -1756,7 +1756,7 @@
    "default_enabled": true,
    "minimal": false,
    "summary": "A rand field or randomize target that is not randomizable",
-   "detail": "LRM 7.1: ``rand`` applies to randomizable types -- not ``chandle``, ``float32``/``float64`` or ``string``.  ``randomize`` of such a variable: 13.4.6 asks only for plain data, which a chandle is; ruling R18 reads it as randomizable.",
+   "detail": "LRM 7.1: ``rand`` applies to randomizable types -- not ``chandle``, ``float32``/``float64`` (a ``string`` is).  ``randomize`` of such a variable: 13.4.6 asks only for plain data, which a chandle is; ruling R18 reads it as randomizable.",
    "lrm": []
   },
   {
@@ -2919,6 +2919,10 @@
   ],
   [
    "(?i)^bins '[^']*' names '[^']*', which is not its own\\b",
+   "PSS050"
+  ],
+  [
+   "(?i)^coverpoint on expression '[^']*' requires a label\\b",
    "PSS050"
   ],
   [

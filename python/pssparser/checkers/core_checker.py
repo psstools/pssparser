@@ -204,9 +204,8 @@ class CoreChecker(CheckerBase):
                 "extended.  Messages include patterns such as:\n\n"
                 "* ``cannot extend unknown type 'Foo'``\n"
                 "* ``cannot extend unknown enum 'MyEnum'``\n"
-                "* ``cannot extend unknown type 'a' in 'C'; an extension "
-                "inside a component may extend only a type the component "
-                "declares (17.3)``\n"
+                "* ``cannot extend unknown type 'a' in 'C'; only the "
+                "component's own types may be extended (17.3)``\n"
                 "* ``cannot extend 'x': it is not an extendable type``\n"
                 "* ``cannot extend 's' as an enum: it is not an enum type``\n\n"
                 "Ensure the base type is declared before or alongside the "
@@ -1179,6 +1178,7 @@ class CoreChecker(CheckerBase):
             patterns=(
                 r"^cross '[^']*' names '[^']*', which is not\b",
                 r"^bins '[^']*' names '[^']*', which is not its own\b",
+                r"^coverpoint on expression '[^']*' requires a label\b",
             ),
             detail=(
                 "A cross crosses coverpoints of its covergroup, or variables, "
@@ -1191,7 +1191,11 @@ class CoreChecker(CheckerBase):
                 "* ``bins 'b' names 'a', which is not its own coverpoint 'c' "
                 "(15.3.3.3)``\n"
                 "* ``bins 'b' names 'Y', which is not its own cross 'X' "
-                "(15.4.3)``\n\n"
+                "(15.4.3)``\n"
+                "* ``coverpoint on expression 'a+1' requires a label (15.3.1)`` "
+                "-- only a coverpoint on a single variable takes that "
+                "variable's name; any other must be labeled ``cp: coverpoint "
+                "a + 1``\n\n"
                 "A name that is not declared at all is PSS002."
             ),
         ),
@@ -2310,7 +2314,7 @@ class CoreChecker(CheckerBase):
             summary="A rand field or randomize target that is not randomizable",
             detail=(
                 "LRM 7.1: ``rand`` applies to randomizable types -- not ``chandle``, "
-                "``float32``/``float64`` or ``string``.  ``randomize`` of such a "
+                "``float32``/``float64`` (a ``string`` is).  ``randomize`` of such a "
                 "variable: 13.4.6 asks only for plain data, which a chandle is; "
                 "ruling R18 reads it as randomizable."
             ),

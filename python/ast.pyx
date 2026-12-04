@@ -640,9 +640,11 @@ cdef class Factory(object):
         return ExprOpenRangeList.mk(self._hndl.mkExprOpenRangeList(
 ), True)
     cpdef ExprOpenRangeValue mkExprOpenRangeValue(self,
+            bool single,
             Expr lhs,
             Expr rhs):
         return ExprOpenRangeValue.mk(self._hndl.mkExprOpenRangeValue(
+                single,
                 lhs.asExpr(),
                 rhs.asExpr()), True)
     cpdef ExprRefName mkExprRefName(self,
@@ -4358,6 +4360,8 @@ cdef class ExprOpenRangeValue(Expr):
         ret._owned = owned
         return ret
     
+    cpdef bool getSingle(self):
+        return dynamic_cast[ast_decl.IExprOpenRangeValueP](self._hndl).getSingle()
     cpdef Expr getLhs(self):
         if self.asExprOpenRangeValue().getLhs() == NULL:
             return None

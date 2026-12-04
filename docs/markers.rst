@@ -136,7 +136,7 @@ An ``extend`` declaration targets a type or enum that does not exist, or a name 
 
 * ``cannot extend unknown type 'Foo'``
 * ``cannot extend unknown enum 'MyEnum'``
-* ``cannot extend unknown type 'a' in 'C'; an extension inside a component may extend only a type the component declares (17.3)``
+* ``cannot extend unknown type 'a' in 'C'; only the component's own types may be extended (17.3)``
 * ``cannot extend 'x': it is not an extendable type``
 * ``cannot extend 's' as an enum: it is not an enum type``
 
@@ -596,6 +596,7 @@ A cross crosses coverpoints of its covergroup, or variables, each of which is an
 * ``cross 'X' names 'f', which is not a coverpoint or a data field (15.4)``
 * ``bins 'b' names 'a', which is not its own coverpoint 'c' (15.3.3.3)``
 * ``bins 'b' names 'Y', which is not its own cross 'X' (15.4.3)``
+* ``coverpoint on expression 'a+1' requires a label (15.3.1)`` -- only a coverpoint on a single variable takes that variable's name; any other must be labeled ``cp: coverpoint a + 1``
 
 A name that is not declared at all is PSS002.
 
@@ -1188,7 +1189,7 @@ PSS142
 
 A rand field or randomize target that is not randomizable
 
-LRM 7.1: ``rand`` applies to randomizable types -- not ``chandle``, ``float32``/``float64`` or ``string``.  ``randomize`` of such a variable: 13.4.6 asks only for plain data, which a chandle is; ruling R18 reads it as randomizable.
+LRM 7.1: ``rand`` applies to randomizable types -- not ``chandle``, ``float32``/``float64`` (a ``string`` is).  ``randomize`` of such a variable: 13.4.6 asks only for plain data, which a chandle is; ruling R18 reads it as randomizable.
 
 PSS143
 ~~~~~~
