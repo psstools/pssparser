@@ -10,6 +10,27 @@ The LRM revisions this pssparser supports are listed in `README.md`, in
 `pssparser.SUPPORTED_LRM`, and on the second line of `pssparser --version`.
 Currently: **PSS 3.1** (Public Review Draft, 2026-08-28).
 
+## 3.7.2 — four LRM fixes
+
+### Fixed
+
+- PSS050: an unlabeled coverpoint on anything but a single variable
+  (`coverpoint a + 1;`) is a located error (LRM 15.3.1 a); a plain variable or
+  array element needs no label.
+- `extend` inside a component body resolves like a nested `extend component`
+  body, so it may extend only the component's own types (17.3, Example 237);
+  an inherited type no longer gives "unknown type", and an unknown target is
+  PSS005 rather than PSS002.
+- PSS142: `string` is a scalar and so randomizable (7.1, Example 9); `rand
+  string` and `rand list<string>` are no longer flagged.
+- A const whose initializer cannot be folded (a pure function call, 8.2) is no
+  longer treated as constant.
+
+### Changed
+
+- AST: `ExprOpenRangeValue` gains `single` (true for `[5]`, false for any `..`
+  form).
+
 ## 3.7.1 — 3.7.0, published
 
 pssparser 3.7.0 was tagged but never published: npm refused the release's
