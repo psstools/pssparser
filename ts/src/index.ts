@@ -69,6 +69,26 @@ export {
   type WaiverResult,
 } from './Lint.js';
 
+export {
+  CHANNEL_BOM,
+  CHANNEL_DEFAULT,
+  CHANNEL_ERROR,
+  CHANNEL_ML_COMMENT,
+  CHANNEL_SL_COMMENT,
+  CHANNEL_WS,
+  TYPE_BOM,
+  TYPE_ERROR_CHAR,
+  parseCst,
+  ruleNames,
+  tokenTypeName,
+  tokenize,
+  type Cst,
+  type CstErrorNode,
+  type CstNode,
+  type CstRuleNode,
+  type CstTokenNode,
+  type FmtToken,
+} from './Fmt.js';
 export { initPssParser, type InitOptions } from './wasm/loader.js';
 
 export { AST_SCHEMA_HASH } from './wasm/schemaHash.js';

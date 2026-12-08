@@ -108,8 +108,18 @@ export interface ParserSessionHandle {
   delete(): void;
 }
 
+/** Flat token records from `_fmtTokenize` / `_fmtParseCst` (bindings.cpp). */
+export interface FmtTokensRaw {
+  tokens: Int32Array;
+  validUtf8: boolean;
+}
+
 export interface PssParserModule {
   schemaHash(): string;
+  _fmtTokenize(src: string): FmtTokensRaw & { numErrors: number };
+  _fmtParseCst(src: string): FmtTokensRaw & { nodes: Int32Array; numSyntaxErrors: number };
+  _fmtTypeNames(): [number, string][];
+  _fmtRuleNames(): string[];
   ParserSession: { new (): ParserSessionHandle };
 }
 
@@ -131,6 +141,22 @@ export interface InitOptions {
  * download and compile.
  */
 let modulePromise: Promise<PssParserModule> | null = null;
+
+/** The module once `initPssParser()` has resolved, for the synchronous APIs. */
+let loadedModule: PssParserModule | null = null;
+
+/**
+ * The loaded module, or a clear error if `initPssParser()` has not finished.
+ *
+ * For entry points that are synchronous by design (`tokenize`, `parseCst`):
+ * they cannot await the load themselves without making every caller async.
+ */
+export function requireLoadedModule(): PssParserModule {
+  if (!loadedModule) {
+    throw new Error('pssparser: call and await initPssParser() before using this API');
+  }
+  return loadedModule;
+}
 
 /**
  * Instantiate the WASM module, once per process.
@@ -172,6 +198,7 @@ async function instantiate(opts: InitOptions): Promise<PssParserModule> {
 
   const module = await createModule(config);
   checkSchemaHash(module);
+  loadedModule = module;
   return module;
 }
 
@@ -211,4 +238,5 @@ function checkSchemaHash(module: PssParserModule): void {
  */
 export function resetForTesting(): void {
   modulePromise = null;
+  loadedModule = null;
 }

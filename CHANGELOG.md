@@ -10,6 +10,21 @@ The LRM revisions this pssparser supports are listed in `README.md`, in
 `pssparser.SUPPORTED_LRM`, and on the second line of `pssparser --version`.
 Currently: **PSS 3.1** (Public Review Draft, 2026-08-28).
 
+## Unreleased
+
+### Added
+
+- TypeScript: `tokenize(src)` and `parseCst(src)`, the lossless token stream and
+  concrete syntax tree that `pssparser.tokens.tokenize()` / `pssparser.cst.parse()`
+  give pssfmt in Python, so a formatter can run in-process from the npm package.
+  Every character is in one token (whitespace, `//` and `/* */` comments, error
+  characters, a BOM), so the texts join back to the input for any input. `start`,
+  `stop` and `col` are code points as in Python; `utf16Start` / `utf16End` are the
+  offsets into the JavaScript string. `parseCst` returns `{tokens, root,
+  numSyntaxErrors}` with `rule` / `token` / `error` nodes. Also `tokenTypeName()`,
+  `ruleNames()` and the `CHANNEL_*` / `TYPE_*` constants. Both are synchronous after
+  `await initPssParser()`, and cross the WASM boundary as one flat array each.
+
 ## 3.7.2 — four LRM fixes
 
 ### Fixed

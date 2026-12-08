@@ -428,6 +428,150 @@ std::string schemaHash() { return PSSPARSER_AST_SCHEMA_HASH; }
  */
 
 /****************************************************************************
+ * Formatter token stream and CST (IFmtTokenStream / IFmtCst)
+ *
+ * The lossless APIs pssfmt is built on, for the TypeScript port of it. Both
+ * return flat Int32Arrays rather than one object per token: a file runs to
+ * tens of thousands of tokens, and the TypeScript side builds its objects in
+ * one loop over the copy.
+ *
+ * Tokens: FMT_TOKEN_STRIDE ints each --
+ *   index, type, channel, start, stop, line, col, utf16Len
+ * start/stop/col are code points, as in the C++ API. utf16Len is the length
+ * of the token's text in UTF-16 units, so the TypeScript side can slice each
+ * token's text out of the source string (it has no other way to map code
+ * points to string offsets without a second scan). No text crosses the
+ * boundary.
+ *
+ * CST: pre-order, FMT_CST_STRIDE ints per node --
+ *   kind (0 rule, 1 terminal, 2 error), ruleIndex|tokenIndex, start, stop,
+ *   numChildren
+ * start/stop are token indices for a rule node, -1 for the others.
+ ****************************************************************************/
+#include "pssp/IFmtTokenStream.h"
+#include "pssp/IFmtCst.h"
+#include "PSSLexer.h"
+#include "PSSParser.h"
+
+namespace {
+
+const int FMT_TOKEN_STRIDE = 8;
+const int FMT_CST_STRIDE = 5;
+
+int32_t utf16Length(const std::string &s) {
+    int32_t n = 0;
+    for (unsigned char c : s) {
+        if ((c & 0xC0) == 0x80) {
+            continue;               // UTF-8 continuation byte
+        }
+        n += (c >= 0xF0) ? 2 : 1;   // 4-byte sequences are surrogate pairs
+    }
+    return n;
+}
+
+emscripten::val toInt32Array(const std::vector<int32_t> &buf) {
+    // Copied, because the vector is gone when the caller sees the result.
+    return emscripten::val::global("Int32Array").new_(
+        emscripten::typed_memory_view(buf.size(), buf.data()));
+}
+
+emscripten::val packTokens(const pssp::IFmtTokenStream *ts) {
+    std::vector<int32_t> buf;
+    buf.reserve(ts->size() * FMT_TOKEN_STRIDE);
+    for (uint32_t i=0; i<ts->size(); i++) {
+        const pssp::FmtToken &t = ts->at(i);
+        buf.push_back(t.index);
+        buf.push_back(t.type);
+        buf.push_back(t.channel);
+        buf.push_back(t.start);
+        buf.push_back(t.stop);
+        buf.push_back(t.line);
+        buf.push_back(t.col);
+        buf.push_back(utf16Length(t.text));
+    }
+    return toInt32Array(buf);
+}
+
+void packCst(const pssp::IFmtCstNode *n, std::vector<int32_t> &buf) {
+    if (n->isRule()) {
+        buf.push_back(0);
+        buf.push_back(n->getRuleIndex());
+        buf.push_back(n->getStartToken());
+        buf.push_back(n->getStopToken());
+    } else {
+        buf.push_back(n->isError() ? 2 : 1);
+        buf.push_back(n->getTokenIndex());
+        buf.push_back(-1);
+        buf.push_back(-1);
+    }
+    buf.push_back(static_cast<int32_t>(n->getNumChildren()));
+    for (uint32_t i=0; i<n->getNumChildren(); i++) {
+        packCst(n->getChild(i), buf);
+    }
+}
+
+} // namespace
+
+emscripten::val fmtTokenize(const std::string &src) {
+    std::istringstream in(src);
+    std::unique_ptr<pssp::IFmtTokenStream> ts(
+        pssparser_getFactory()->mkTokenizer(&in));
+    emscripten::val ret = emscripten::val::object();
+    ret.set("tokens", packTokens(ts.get()));
+    ret.set("numErrors", ts->getNumErrors());
+    ret.set("validUtf8", ts->isValidUtf8());
+    return ret;
+}
+
+emscripten::val fmtParseCst(const std::string &src) {
+    std::istringstream in(src);
+    std::unique_ptr<pssp::IFmtCst> cst(pssparser_getFactory()->mkCstParser(&in));
+    emscripten::val ret = emscripten::val::object();
+    ret.set("tokens", packTokens(cst->getTokens()));
+    ret.set("validUtf8", cst->getTokens()->isValidUtf8());
+    ret.set("numSyntaxErrors", cst->getNumSyntaxErrors());
+    std::vector<int32_t> nodes;
+    if (cst->getRoot()) {
+        packCst(cst->getRoot(), nodes);
+    }
+    ret.set("nodes", toInt32Array(nodes));
+    return ret;
+}
+
+/* [[type, name], ...] for every named lexer type, ERROR_CHAR and BOM too. */
+emscripten::val fmtTypeNames() {
+    std::istringstream in("");
+    std::unique_ptr<pssp::IFmtTokenStream> ts(
+        pssparser_getFactory()->mkTokenizer(&in));
+    antlr4::ANTLRInputStream input("");
+    PSSLexer lexer(&input);
+    int32_t max = static_cast<int32_t>(lexer.getVocabulary().getMaxTokenType());
+    emscripten::val ret = emscripten::val::array();
+    for (int32_t t=pssp::IFmtTokenStream::TYPE_BOM; t<=max; t++) {
+        const std::string &name = ts->getTypeName(t);
+        if (!name.empty()) {
+            emscripten::val pair = emscripten::val::array();
+            pair.call<void>("push", t);
+            pair.call<void>("push", name);
+            ret.call<void>("push", pair);
+        }
+    }
+    return ret;
+}
+
+emscripten::val fmtRuleNames() {
+    antlr4::ANTLRInputStream input("");
+    PSSLexer lexer(&input);
+    antlr4::CommonTokenStream tokens(&lexer);
+    PSSParser parser(&tokens);
+    emscripten::val ret = emscripten::val::array();
+    for (const std::string &name : parser.getRuleNames()) {
+        ret.call<void>("push", name);
+    }
+    return ret;
+}
+
+/****************************************************************************
  * Lint engine test hooks -- PRIVATE (lint-core-plan.md §5)
  *
  * The same entry points the Cython module exposes as LintTestHooks, so the
@@ -493,6 +637,10 @@ EMSCRIPTEN_BINDINGS(pssparser) {
     emscripten::function("_lintCelCheck", &lintCelCheck);
     emscripten::function("_lintRegexSearch", &lintRegexSearch);
     emscripten::function("_lintRuleLoad", &lintRuleLoad);
+    emscripten::function("_fmtTokenize", &fmtTokenize);
+    emscripten::function("_fmtParseCst", &fmtParseCst);
+    emscripten::function("_fmtTypeNames", &fmtTypeNames);
+    emscripten::function("_fmtRuleNames", &fmtRuleNames);
 
     emscripten::class_<ParserSession>("ParserSession")
         .constructor<>()
