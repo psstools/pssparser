@@ -103,6 +103,7 @@
 #include "pssp/ast/IFunctionParamDecl.h"
 #include "pssp/ast/IExprBool.h"
 #include "pssp/impl/TaskEvalExpr.h"
+#include "lint/lib/ConstEval.h"
 #include "pssp/IValInt.h"
 #include "pssp/ast/IActionFieldInitializer.h"
 #include "pssp/ast/IExprDomainOpenRangeList.h"
@@ -1007,6 +1008,33 @@ void TaskResolveRefs::visitProceduralStmtRandomize(ast::IProceduralStmtRandomize
     DEBUG_LEAVE("visitProceduralStmtRandomize");
 }
 
+/** Whether `decl` is declared in activity statement `c` or under it. */
+static bool activityDeclares(ast::IScopeChild *c, ast::IScopeChild *decl) {
+    if (!c) {
+        return false;
+    }
+    if (c == decl) {
+        return true;
+    }
+    if (ast::ISymbolScope *s = ActivityScopes::asScope(c)) {
+        for (std::vector<ast::IScopeChildUP>::const_iterator
+            it=s->getChildren().begin(); it!=s->getChildren().end(); it++) {
+            if (activityDeclares(it->get(), decl)) {
+                return true;
+            }
+        }
+    }
+    std::vector<ast::IScopeChild *> bodies;
+    ActivityScopes::bodies(c, bodies);
+    for (std::vector<ast::IScopeChild *>::const_iterator
+        it=bodies.begin(); it!=bodies.end(); it++) {
+        if (activityDeclares(*it, decl)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void TaskResolveRefs::visitActivityActionHandleTraversal(ast::IActivityActionHandleTraversal *i) {
     DEBUG_ENTER("visitActivityActionHandleTraversal");
     // The full path resolver: an unknown name is reported (PSS002) and the
@@ -1040,6 +1068,31 @@ void TaskResolveRefs::visitActivityActionHandleTraversal(ast::IActivityActionHan
 
     ast::ISymbolScope *type_s = (decl)
         ? traversedType(decl, leaf->getId(), leaf->getSubscript().size(), true) : 0;
+
+    // 11.5.1.1 g: an action field named under a replicate is one action,
+    // traversed again by each copy. A subscripted path (`c[i]`) may pick a
+    // different element per copy; that is checked when the copies are made.
+    if (m_replicate_s.size() && type_s
+            && (NodeKind::cast<ast::IActionHandleField>(decl)
+                || NodeKind::cast<ast::IField>(decl))) {
+        // A handle declared in the innermost replicate's body (`{ A a; a; }`)
+        // is one per copy.
+        bool ok = activityDeclares(m_replicate_s.back()->getBody(), decl);
+        for (std::vector<ast::IExprMemberPathElemUP>::const_iterator
+            it=i->getTarget()->getHier_id()->getElems().begin();
+            it!=i->getTarget()->getHier_id()->getElems().end(); it++) {
+            ok |= ((*it)->getSubscript().size() > 0);
+        }
+        if (!ok) {
+            m_ctxt->addMarker(
+                MarkerSeverityE::Error,
+                leaf->getId()->getLocation(),
+                "handle '%s' is declared outside this replicate and would be "
+                "traversed once per copy (LRM 11.5.1.1 g); declare it inside "
+                "the replicate, or index a handle array by the replicate index",
+                leaf->getId()->getId().c_str());
+        }
+    }
 
     resolveTraversalBody(i, type_s, i->getWith_c(), i->getInitializers());
     DEBUG_LEAVE("visitActivityActionHandleTraversal");
@@ -1405,6 +1458,14 @@ static bool hasUnresolvedUserDefinedType(ast::IScopeChild *c) {
         // declaredTypeOf, which is on the hot path of every expression.
         ast::IActionHandleField *h = NodeKind::cast<ast::IActionHandleField>(c);
         t = (h) ? h->getType() : 0;
+    }
+    if (!t) {
+        // `p: do P;` reached through its label (`p.v`, `R[1].p.v`) from a
+        // constraint written before the activity: `P` is bound only when
+        // the activity is resolved.
+        ast::IActivityActionTypeTraversal *tt =
+            NodeKind::cast<ast::IActivityActionTypeTraversal>(c);
+        t = (tt) ? tt->getTarget() : 0;
     }
     ast::IDataTypeUserDefined *udt = NodeKind::cast<ast::IDataTypeUserDefined>(t);
     return udt && (!udt->getType_id() || !udt->getType_id()->getTarget());
@@ -3058,6 +3119,33 @@ void TaskResolveRefs::resolveExprRefPathContext(ast::IExprRefPathContext *i) {
                     break;
                 }
             }
+            // 11.5.1.1 e: `RL.size()` on a replicate's label array is the
+            // number of expansions (the replicate count). `RL` names the
+            // replicated body; RL[i] (one expansion) has no such method.
+            if (!is_collection_method && elem->getId()->getId() == "size"
+                    && elem->getParams()
+                    && elem->getParams()->getParameters().empty()
+                    && ii+1 == i->getHier_id()->getElems().size()
+                    && i->getHier_id()->getElems().at(ii-1)->getSubscript().empty()
+                    && target_c) {
+                // A name reaches an activity block other than by the block's
+                // own label only as a label array (TaskBuildSymbolTree
+                // addLabelArray): `L.size()` on a labeled block stays an error.
+                // The body is a block or a single (labeled) statement.
+                ast::IActivityLabeledScope *body_s =
+                    NodeKind::cast<ast::IActivityLabeledScope>(target_c);
+                ast::IActivityLabeledStmt *body_t =
+                    NodeKind::cast<ast::IActivityLabeledStmt>(target_c);
+                ast::IExprId *body_l = (body_s) ? body_s->getLabel()
+                    : (body_t) ? body_t->getLabel() : 0;
+                const std::string &prev_name =
+                    i->getHier_id()->getElems().at(ii-1)->getId()->getId();
+                if ((body_s || body_t)
+                        && (!body_l || body_l->getId() != prev_name)) {
+                    elem->setTarget(-2);
+                    break;
+                }
+            }
             if (!is_collection_method) {
             DEBUG("Not collection method. target_s=%p name='%s'",
                 target_s, target_s ? target_s->getName().c_str() : "<null>");
@@ -3344,9 +3432,89 @@ void TaskResolveRefs::visitActivityReplicate(ast::IActivityReplicate *i) {
     DEBUG_ENTER("visitActivityReplicate");
     if (i->getCount()) {
         i->getCount()->accept(m_this);
+        checkReplicateCount(i->getCount(), i->getLocation());
     }
+    if (!i->getIt_label() && i->getBody()) {
+        checkReplicateLabels(i->getBody());
+    }
+    m_replicate_s.push_back(i);
     resolveActivityScope(0, i);
+    m_replicate_s.pop_back();
     DEBUG_LEAVE("visitActivityReplicate");
+}
+
+void TaskResolveRefs::checkReplicateLabels(ast::IScopeChild *c) {
+    if (!c) {
+        return;
+    }
+    ast::IExprId *label = 0;
+    if (ast::IActivityLabeledStmt *l = NodeKind::cast<ast::IActivityLabeledStmt>(c)) {
+        label = l->getLabel();
+    } else if (ast::IActivityLabeledScope *l = NodeKind::cast<ast::IActivityLabeledScope>(c)) {
+        label = l->getLabel();
+    }
+    ast::IActivityReplicate *r = NodeKind::cast<ast::IActivityReplicate>(c);
+    if (r && !label) {
+        label = r->getIt_label();
+    }
+    if (label && label->getId() != "") {
+        m_ctxt->addMarker(
+            MarkerSeverityE::Error,
+            label->getLocation(),
+            "label '%s' inside a replicate needs an iteration label on the "
+            "replicate (replicate (N) R[]: ...): each copy would declare '%s' "
+            "(LRM 11.5.1.1 f, 11.8.2)",
+            label->getId().c_str(), label->getId().c_str());
+    }
+    if (r) {
+        return;
+    }
+    if (ast::ISymbolScope *s = ActivityScopes::asScope(c)) {
+        for (std::vector<ast::IScopeChildUP>::const_iterator
+            it=s->getChildren().begin(); it!=s->getChildren().end(); it++) {
+            checkReplicateLabels(it->get());
+        }
+    }
+    std::vector<ast::IScopeChild *> bodies;
+    ActivityScopes::bodies(c, bodies);
+    for (std::vector<ast::IScopeChild *>::const_iterator
+        it=bodies.begin(); it!=bodies.end(); it++) {
+        checkReplicateLabels(*it);
+    }
+}
+
+/**
+ * The count of a `replicate` is a non-negative integer expression
+ * (11.5.1.1 a). An enum, bool or other non-integer count is refused; so is a
+ * count that folds to a negative constant. Only literals and `const` fields
+ * are folded (a plain field's initializer may be changed before the activity
+ * runs); a negative count known only at run time is an error there.
+ */
+void TaskResolveRefs::checkReplicateCount(
+        ast::IExpr              *count,
+        const ast::Location     &loc) {
+    ExprType et = TaskExprTypeCat(m_ctxt).typeOf(count);
+    if (et.known() && et.kind != TypeKindE::Int && et.kind != TypeKindE::Other) {
+        m_ctxt->addMarker(
+            MarkerSeverityE::Error,
+            loc,
+            "replicate count must be an integer expression (int or bit) "
+            "(LRM 11.5.1.1 a); this one is %s",
+            et.describe().c_str());
+        return;
+    }
+    ast::ISymbolScope *root = NodeKind::cast<ast::ISymbolScope>(m_ctxt->root());
+    lint::lib::ConstEval eval(m_ctxt->getFactory(), root,
+        [](ast::ITemplateValueParamDecl *) { return false; });
+    std::unique_ptr<IVal> v(eval.eval(count));
+    IValInt *iv = dynamic_cast<IValInt *>(v.get());
+    if (iv && iv->isSigned() && iv->getValS() < 0) {
+        m_ctxt->addMarker(
+            MarkerSeverityE::Error,
+            loc,
+            "replicate count is %lld; it must not be negative (LRM 11.5.1.1 a)",
+            (long long)iv->getValS());
+    }
 }
 
 void TaskResolveRefs::visitActivityIfElse(ast::IActivityIfElse *i) {

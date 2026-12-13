@@ -239,10 +239,23 @@ void TaskBuildSymbolTree::visitConstraintBlock(ast::IConstraintBlock *i) {
     // A named constraint, fixed or `dynamic`, is a member of its type (18.3:
     // member names are unique, so a second `c` is PSS003), and a `dynamic`
     // one is referenced by name (13.4.11). Anonymous blocks stay unnamed.
+    bool added = true;
     if (i->getName() && i->getName()->getId() != "") {
-        addChild(i, i->getName()->getId(), false);
+        added = addChild(i, i->getName()->getId(), false);
     } else {
         addChild(i, false);
+    }
+    // In a synthetic scope the block is appended at a position of the
+    // scope's own, but index still holds its source position. index is the
+    // ChildIdx step for a path into the body (TaskGetItemIndex), and
+    // activity labels pushed into the scope earlier shift later children,
+    // so a `foreach` index variable resolved to the wrong child. Same as
+    // addGenericConstraint.
+    ast::ISymbolScope *scope = symbolScope();
+    if (added && scope && scope->getSynthetic()
+            && !scope->getChildren().empty()
+            && scope->getChildren().back().get() == i) {
+        i->setIndex(scope->getChildren().size()-1);
     }
     for (std::vector<ast::IConstraintStmtUP>::const_iterator
         it=i->getConstraints().begin();
