@@ -85,7 +85,7 @@ component pss_top {
       constraint sequence { a1, @@SCHED_C@@ };
       @@SYM_CALL@@(@@SYM_ARG@@);
       repeat (@@REPEAT_CNT@@) { a1; }
-      replicate (@@REPL_CNT@@) a1;
+      replicate (@@REPL_CNT@@) do A;
       foreach (@@AFOREACH@@) { a1; }
       select { (@@SEL_GUARD@@) [@@SEL_W@@] : a1; a2; }
       if (@@AIF@@) { a1; }

@@ -61,7 +61,7 @@ component C {
             repeat (c) { a1; }
             repeat { a1; } while (c > 0);
             foreach (i : arr) { a1; }
-            replicate (r: 4) { a1; }
+            replicate (r: 4) { do A; }
             atomic { a1; b1; }
             do A with { x == 1; };
             bind a1.x a2.x;
@@ -259,9 +259,9 @@ def test_a2_join_spec_does_not_consume_the_block_body():
 # ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize("body", [
-    "replicate (4) { a1; }",
-    "replicate (i: 4) { a1; }",
-    "replicate (i: 4) lbl[]: { a1; }",
+    "replicate (4) { do A; }",
+    "replicate (i: 4) { do A; }",
+    "replicate (i: 4) lbl[]: { do A; }",
 ])
 def test_a3_replicate_is_not_a_bare_sequence(body):
     """
@@ -275,30 +275,30 @@ def test_a3_replicate_is_not_a_bare_sequence(body):
 
 
 def test_a3_replicate_count_is_captured():
-    stmt = one_stmt(wrap("replicate (4) { a1; }"))
+    stmt = one_stmt(wrap("replicate (4) { do A; }"))
     assert stmt.getCount() is not None, "replicate count expression was dropped"
 
 
 def test_a3_replicate_without_index_has_no_idx_id():
-    stmt = one_stmt(wrap("replicate (4) { a1; }"))
+    stmt = one_stmt(wrap("replicate (4) { do A; }"))
     assert stmt.getIdx_id() is None
     assert stmt.getCount() is not None
 
 
 def test_a3_replicate_index_identifier_is_captured():
-    stmt = one_stmt(wrap("replicate (i: 4) { a1; }"))
+    stmt = one_stmt(wrap("replicate (i: 4) { do A; }"))
     assert stmt.getIdx_id() is not None
     assert str(stmt.getIdx_id().getId()) == "i"
 
 
 def test_a3_replicate_label_array_is_captured():
-    stmt = one_stmt(wrap("replicate (i: 4) lbl[]: { a1; }"))
+    stmt = one_stmt(wrap("replicate (i: 4) lbl[]: { do A; }"))
     assert stmt.getIt_label() is not None
     assert str(stmt.getIt_label().getId()) == "lbl"
 
 
 def test_a3_replicate_body_is_retained():
-    stmt = one_stmt(wrap("replicate (4) { a1; b1; }"))
+    stmt = one_stmt(wrap("replicate (4) { do A; do B; }"))
     body = stmt.getBody()
     assert body is not None, "replicate body was dropped"
     assert len(body.getChildren()) == 2
@@ -449,8 +449,8 @@ def test_a7_unknown_join_branch_label_is_still_an_error():
 
 @pytest.mark.parametrize("first,second", [
     ("foreach (i : arr) { a1; }",   "foreach (i : arr) { b1; }"),
-    ("foreach (i : arr) { a1; }",   "replicate (i: 4) { b1; }"),
-    ("repeat (i : 4) { a1; }",      "replicate (i: 4) { b1; }"),
+    ("foreach (i : arr) { a1; }",   "replicate (i: 4) { do B; }"),
+    ("repeat (i : 4) { a1; }",      "replicate (i: 4) { do B; }"),
 ])
 def test_a8_sibling_loops_may_share_an_index_name(first, second):
     """
@@ -463,7 +463,7 @@ def test_a8_sibling_loops_may_share_an_index_name(first, second):
 
 def test_a8_distinct_index_names_are_unaffected():
     """The workaround, pinned so the probe fixture's use of it stays honest."""
-    err = _links(wrap("foreach (i : arr) { a1; }\nreplicate (r: 4) { b1; }"))
+    err = _links(wrap("foreach (i : arr) { a1; }\nreplicate (r: 4) { do B; }"))
     assert err is None, err
 
 

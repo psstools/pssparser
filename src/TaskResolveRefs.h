@@ -566,6 +566,16 @@ protected:
      * applied twice is LINT409. Checked once per list.
      */
     void checkRepeatedAnnotations(const std::vector<ast::IAnnotationUP> &anns);
+    /** 11.5.1.1 a: an integer, non-negative replicate count. */
+    void checkReplicateCount(ast::IExpr *count, const ast::Location &loc);
+
+    /**
+     * 11.5.1.1 f: a label under a replicate without a label array (`RL[]:`)
+     * would be declared by each copy. Reports each label in `c`, stopping
+     * at a nested replicate (its own label array is reported; its body is
+     * checked when it is visited).
+     */
+    void checkReplicateLabels(ast::IScopeChild *c);
 
     /**
      * An annotation parameter's value against its field (7.13, PSS150): the
@@ -993,6 +1003,8 @@ private:
     /** The symbol whose body the walk is in, or null. */
     ast::ISymbolDeclaration             *m_cur_symbol = 0;
     bool                                m_retrying = false;
+    /** The replicates whose bodies the walk is in, innermost last (11.5.1.1 g). */
+    std::vector<ast::IActivityReplicate *> m_replicate_s;
 
 };
 
