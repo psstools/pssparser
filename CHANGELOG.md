@@ -24,8 +24,19 @@ Currently: **PSS 3.1** (Public Review Draft, 2026-08-28).
   `pssp_session_enable_extension`). Each use is reported, a form naming an
   unknown extension is PSSP207, and one that accepted nothing PSSP208.
   `--list-language-extensions` and `pssparser.parser.extensions()` list them.
-  The first is `semicolon-optional`: PSS151 becomes a warning where it is
-  enabled, and without it the error names the extension.
+  Three so far: `semicolon-optional` (PSS151), `do-while` (PSS155) and
+  `semicolon-before-else` (PSS156). Each turns its error into a warning (a
+  note for `do-while`) where it is enabled; without it the error names the
+  extension.
+- PSS151 covers procedural code too: the last assignment, call, `return`,
+  data declaration, `break`, `continue` or `yield` of a block, written with
+  no `;` before the `}` (`if (c) { x = 1 }`). It was reported as PSS020 and,
+  inside an `if`, set off a cascade (the `else` became an error).
+- PSS155, a demotable error: C's `do { ... } while (c);`, built as
+  `repeat { ... } while (c);`. It was a syntax error at `do`.
+- PSS156, a demotable error: a `;` between an `if` body and its `else`, in
+  procedural code and in constraints (`} ; else`). The `else` is attached to
+  the `if`; it was a syntax error at the `else`.
 - PSS151, a demotable error: the last expression constraint of a `{ }` block
   written with no `;` (`do A with { a == 1; b == 2 };`). It was a syntax error
   (PSS028) that stopped the build; it is now reported at the `}` and the
@@ -33,8 +44,8 @@ Currently: **PSS 3.1** (Public Review Draft, 2026-08-28).
   written for tools allowing the form may demote it: `[severity] PSS151 =
   "warning"` (or `"off"`) in the configuration, or
   `Parser.set_severity("PSS151", "warning")`, and the model links.
-  `Parser.demotable_codes()` lists the codes that may be demoted (today only
-  this one); any other error still cannot be demoted. The same in TypeScript
+  `Parser.demotable_codes()` lists the codes that may be demoted (PSS151,
+  PSS155, PSS156); any other error still cannot be demoted. The same in TypeScript
   (`Parser.setSeverity`, `Parser.demotableCodes`) and C
   (`pssp_session_set_severity_override`, `pssp_session_demotable_codes_json`).
   Only the last item of a `{ }` block may leave the `;` off; a wrong item

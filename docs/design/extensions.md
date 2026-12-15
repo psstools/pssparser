@@ -129,9 +129,9 @@ alone can deliver it. Three kinds:
 | Item | Testcase | Construct | Today | Kind | Proposed name |
 |---|---|---|---|---|---|
 | 6 | 09 | last constraint of `{ }` without `;` | PSS151 (demotable) | P | `semicolon-optional` |
-| 14 | 10 | last procedural statement without `;` | PSS020 | P | `semicolon-optional` |
-| 17 | 08 | `};` before `else` (constraint and procedural) | PSS026 | P | `semicolon-before-else` |
-| 11 | 06 | `do { } while (c);` | PSS026 | P, maps to `repeat while` | `do-while` |
+| 14 | 10 | last procedural statement without `;` | PSS151 (was PSS020) | P | `semicolon-optional` |
+| 17 | 08 | `};` before `else` (constraint and procedural) | PSS156 (was PSS026) | P | `semicolon-before-else` |
+| 11 | 06 | `do { } while (c);` | PSS155 (was PSS026) | P, maps to `repeat while` | `do-while` |
 | 13 | 07 | `super;` nested in a statement | PSS028 | P + S | `nested-super` |
 | 12 | 05 | `(string)` cast | PSS028 | P + S | `string-cast` |
 | 3 | 12 | action and function with one name | PSS003, PSS006 | L | `action-function-same-name` |
@@ -150,9 +150,12 @@ Notes on the harder rows:
 
 * **P and the grammar.** `do {` and `(string)` are unambiguous today: no
   standard parse starts that way. `};` before `else` is: the `;` is an
-  empty statement only where `else` cannot follow. Item 14 rides on the
-  existing PSS020 recovery, which already builds the statement; only the
-  "same AST" property needs checking before PSS020 becomes demotable.
+  empty statement only where `else` cannot follow. Item 14 could not ride on
+  the PSS020 recovery, as this note first assumed: prediction looked through
+  the missing `;` and chose the wrong statement, so the `else` after it
+  cascaded. A simple statement now ends in `procedural_stmt_end`, a `;` or
+  nothing before `}` (a predicate), reported as PSS151 like the constraint
+  form; PSS020 stays for a `;` missing anywhere else, and is not demotable.
 * **Item 3** resolves by position: `do X`, `action X`, `extend action X`
   and a label's `: X` name the action type; `X(` names the function. An
   activity has no function call (only `symbol_call`), so the position is
@@ -183,7 +186,10 @@ Notes on the harder rows:
 
 ## 6. Plan
 
-Status: steps 1 and 2 done, and `semicolon-optional` for PSS151 (2026-12-15).
+Status: steps 1, 2 and 3 done (2026-12-15): `semicolon-optional` (PSS151,
+constraints and procedural statements), `do-while` (PSS155),
+`semicolon-before-else` (PSS156); tests in
+`tests/python/parsing/test_compat_forms.py`.
 `src/LangExtensions.*`; tests in `tests/python/parsing/test_lang_extensions.py`.
 Step 5 in part: pssc passes `--allow` through (`compile`, `parse`, `cuts`,
 `test`, `build`) and shows each use; it does not read a `[language]` table

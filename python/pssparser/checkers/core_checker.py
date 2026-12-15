@@ -2476,21 +2476,28 @@ class CoreChecker(CheckerBase):
         MarkerDef(
             id="PSS151",
             severity="error",
-            summary="Last constraint of a block has no ';' (demotable)",
+            summary="Last constraint or statement of a block has no ';' (demotable)",
             detail=(
-                "B.14: ``expression_constraint_item ::= expression ;``.  "
-                "The last expression constraint before a block's closing "
+                "B.14: ``expression_constraint_item ::= expression ;``; B.7 "
+                "ends an assignment, call, ``return``, data declaration, "
+                "``break``, ``continue`` and ``yield`` with ``;`` too.  "
+                "The last of these before a block's closing "
                 "brace is written with no ``;``.  Some tools accept this, "
                 "and models written for them omit it, most often in an "
-                "inline ``with`` block.\n\n"
-                "Message: ``missing ';' after the last constraint, before "
-                "'}'``, at the ``}``.\n\n"
+                "inline ``with`` block or a one-statement ``if`` body.\n\n"
+                "Messages, at the ``}``:\n\n"
+                "* ``missing ';' after the last constraint, before '}'``\n"
+                "* ``missing ';' after the last statement, before '}'``\n\n"
                 "Before::\n\n"
-                "    do A with { a == 1; b == 2 };\n\n"
+                "    do A with { a == 1; b == 2 };\n"
+                "    if (c) { x = 1 }\n\n"
                 "After::\n\n"
-                "    do A with { a == 1; b == 2; };\n\n"
+                "    do A with { a == 1; b == 2; };\n"
+                "    if (c) { x = 1; }\n\n"
+                "The extension ``semicolon-optional`` accepts it, as a "
+                "warning (:doc:`extensions`).  "
                 "Unlike other errors, this one may be **demoted**: pssparser "
-                "builds the constraint exactly as if the ``;`` were there, "
+                "builds the item exactly as if the ``;`` were there, "
                 "so the model is sound either way.  ``[severity] PSS151 = "
                 "\"warning\"`` in the configuration (or ``\"off\"``), or "
                 "``Parser.set_severity(\"PSS151\", \"warning\")`` in the "
@@ -2499,12 +2506,13 @@ class CoreChecker(CheckerBase):
                 "Only a plain expression constraint, and only as the last "
                 "item of a ``{ }`` block: of a constraint declaration, "
                 "``with``, ``if``/``else``, ``foreach``, ``forall`` or "
-                "``->``.  A missing ``;`` anywhere else (``with a < 5`` with "
+                "``->``; and only one of the statements above, directly "
+                "before a ``}``.  A missing ``;`` anywhere else (``with a < 5`` with "
                 "no braces, too), or after ``soft``, ``unique``, ``dist`` or "
                 "``default``, is a syntax error, which cannot be demoted."
             ),
             patterns=(
-                r"^missing ';' after the last constraint, before '\}'$",
+                r"^missing ';' after the last (constraint|statement), before '\}'$",
             ),
         ),
         MarkerDef(
@@ -2568,6 +2576,60 @@ class CoreChecker(CheckerBase):
             patterns=(
                 r"^handle '[^']*' is declared outside this replicate and would "
                 r"be traversed once per copy\b",
+            ),
+        ),
+        MarkerDef(
+            id="PSS155",
+            severity="error",
+            summary="C-style do-while loop (demotable)",
+            detail=(
+                "B.7: PSS writes a bottom-tested loop "
+                "``repeat procedural_stmt while ( expression ) ;``.  Some "
+                "tools accept C's spelling, ``do { ... } while (c);``, and "
+                "models written for them use it.\n\n"
+                "Message: ``'do { } while (c);' is C; PSS writes "
+                "'repeat { } while (c);'``, at the ``do``.\n\n"
+                "Before::\n\n"
+                "    do { k = k - 1; } while (k > 0);\n\n"
+                "After::\n\n"
+                "    repeat { k = k - 1; } while (k > 0);\n\n"
+                "pssparser builds it exactly as the ``repeat`` form, so it "
+                "may be **demoted** (``[severity] PSS155``), and the "
+                "extension ``do-while`` accepts it, as a note "
+                "(:doc:`extensions`)."
+            ),
+            patterns=(
+                r"^'do \{ \} while \(c\);' is C; PSS writes "
+                r"'repeat \{ \} while \(c\);'$",
+            ),
+        ),
+        MarkerDef(
+            id="PSS156",
+            severity="error",
+            summary="';' between an if body and its else (demotable)",
+            detail=(
+                "B.7, B.14: an ``else`` follows the ``if``'s body directly.  "
+                "A ``;`` after a ``{ }`` body is an empty statement (or "
+                "constraint item) that ends the ``if``, so the ``else`` that "
+                "follows belongs to nothing.  Some tools accept it and attach "
+                "the ``else`` to the ``if``, and models written for them "
+                "contain ``} ; else``.\n\n"
+                "Message: ``';' before 'else' ends the 'if'; delete it``, at "
+                "the ``;``.\n\n"
+                "Before::\n\n"
+                "    if (a > 10) { b == 1; };\n"
+                "    else { b == 2; }\n\n"
+                "After::\n\n"
+                "    if (a > 10) { b == 1; }\n"
+                "    else { b == 2; }\n\n"
+                "pssparser builds the ``if``/``else`` either way, so it may "
+                "be **demoted** (``[severity] PSS156``), and the extension "
+                "``semicolon-before-else`` accepts it, as a warning "
+                "(:doc:`extensions`).  Procedural ``if`` and constraint "
+                "``if`` alike, ``else if`` included."
+            ),
+            patterns=(
+                r"^';' before 'else' ends the 'if'; delete it$",
             ),
         ),
 

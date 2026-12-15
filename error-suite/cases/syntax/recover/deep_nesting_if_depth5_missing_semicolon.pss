@@ -4,9 +4,9 @@
 //! expect:          error
 //! detect:          required
 //! lrm:             B
-//! pssparser.id:    PSS020
+//! pssparser.id:    PSS151
 //! at:              23:29
-//! pssparser.match: expected ';' before '}'
+//! pssparser.match: missing ';' after the last statement, before '}'
 //! count:           1
 //! fix:            22:                                x = 1;
 //! cause:            ;

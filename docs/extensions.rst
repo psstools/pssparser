@@ -18,10 +18,23 @@ The extensions
 
 ``pssparser --list-language-extensions`` lists them.
 
+``do-while``
+   C's bottom-tested loop, ``do { ... } while (c);``, built as PSS's
+   ``repeat { ... } while (c);``.  Without the extension this is PSS155, an
+   error; with it, a note.
+
+``semicolon-before-else``
+   A ``;`` between an ``if`` body and its ``else`` (``} ; else``), in
+   procedural code and in constraints.  The ``else`` is attached to the
+   ``if``.  Without the extension this is PSS156, an error; with it, a
+   warning.
+
 ``semicolon-optional``
-   The last constraint of a ``{ }`` block may omit its ``;``
-   (``with { a == 1; b == 2 }``).  Without the extension this is PSS151, an
-   error; with it, a warning.  Either way the constraint is built as if the
+   The last item of a ``{ }`` block may omit its ``;``: an expression
+   constraint (``with { a == 1; b == 2 }``), or an assignment, call,
+   ``return``, data declaration, ``break``, ``continue`` or ``yield``
+   (``if (c) { x = 1 }``).  Without the extension this is PSS151, an
+   error; with it, a warning.  Either way the item is built as if the
    ``;`` were written.
 
 Enabling one in the source

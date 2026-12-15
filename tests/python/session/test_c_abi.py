@@ -180,7 +180,7 @@ def test_a_language_extension(lib, session):
 
 def test_a_demoted_error(lib, session):
     s = session
-    assert json.loads(lib.pssp_session_demotable_codes_json(s)) == ["PSS151"]
+    assert json.loads(lib.pssp_session_demotable_codes_json(s)) == ["PSS151", "PSS155", "PSS156"]
     assert lib.pssp_session_set_severity_override(s, b"PSS028", b"warning") == 0
     assert lib.pssp_session_set_severity_override(s, b"PSS151", b"error") == 0
     assert lib.pssp_session_set_severity_override(s, b"PSS151", b"loud") == 0

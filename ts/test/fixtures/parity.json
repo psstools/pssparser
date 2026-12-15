@@ -1290,12 +1290,12 @@
    "id": "corpus:pathological/invalid_tokens.pss",
    "markers": [
     {
-     "code": "PSS026",
+     "code": "PSS028",
      "col": 14,
      "extent": 3,
      "file": "pathological/invalid_tokens.pss",
      "line": 2,
-     "message": "unexpected 'xZZ' in component 'c'",
+     "message": "syntax error at 'xZZ' in component 'c'",
      "related": [
       {
        "col": 13,

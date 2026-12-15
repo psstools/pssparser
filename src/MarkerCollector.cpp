@@ -68,8 +68,9 @@ void MarkerCollector::marker(const IMarker *m) {
 }
 
 const std::vector<std::string> &MarkerCollector::demotable() {
-	// PSS151: the last constraint of a block written with no ';'.
-	static const std::vector<std::string> codes = {"PSS151"};
+	// The compatibility forms the grammar accepts: PSS151, the last item of
+	// a block with no ';'; PSS155, C's do-while; PSS156, ';' before 'else'.
+	static const std::vector<std::string> codes = {"PSS151", "PSS155", "PSS156"};
 	return codes;
 }
 

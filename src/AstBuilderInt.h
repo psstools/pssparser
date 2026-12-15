@@ -387,7 +387,17 @@ public:
 	virtual antlrcpp::Any visitUnterminated_constraint_item(PSSParser::Unterminated_constraint_itemContext *ctx) override;
 	void addExprConstraint(PSSParser::ExpressionContext *expr);
 	/** PSS151 at `close`, the '}' a ';' should have preceded. */
-	void reportUnterminated(Token *close);
+	void reportUnterminated(Token *close, const char *what="constraint");
+	/**
+	 * An error at token `at` for a compatibility form the grammar accepts
+	 * (PSS151, PSS155, PSS156): reported with `code`, which a host may demote
+	 * or a language extension accept (LangExtensions::relax).
+	 */
+	void reportCompatForm(Token *at, const std::string &msg, const char *code);
+	/** PSS156 at `stray`, a ';' directly before `else`, if there is one. */
+	void reportStraySemicolon(Token *stray);
+	/** PSS151 when a simple statement's `end` is the empty form, before '}'. */
+	void checkStmtEnd(PSSParser::Procedural_stmt_endContext *end);
 
 	virtual antlrcpp::Any visitConstraint_body_item(PSSParser::Constraint_body_itemContext *ctx) override;
 

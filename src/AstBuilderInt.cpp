@@ -1981,6 +1981,7 @@ static std::map<std::string, ast::AssignOp> assign_op_m = {
 
 antlrcpp::Any AstBuilderInt::visitProcedural_assignment_stmt(PSSParser::Procedural_assignment_stmtContext *ctx) { 
     DEBUG_ENTER("visitProcedural_assignment_stmt");
+    checkStmtEnd(ctx->procedural_stmt_end());
     ast::IExpr *lhs = mkExprRefPath(ctx->ref_path());
     ast::AssignOp op = assign_op_m.find(ctx->assign_op()->getText())->second;
     ast::IExpr *rhs = mkExpr(ctx->expression());
@@ -1999,6 +2000,7 @@ antlrcpp::Any AstBuilderInt::visitProcedural_assignment_stmt(PSSParser::Procedur
 
 antlrcpp::Any AstBuilderInt::visitProcedural_void_function_call_stmt(PSSParser::Procedural_void_function_call_stmtContext *ctx) { 
     DEBUG_ENTER("visitProcedural_void_function_call_stmt");
+    checkStmtEnd(ctx->procedural_stmt_end());
     IExprRefPathStatic *prefix = 0;
 
     if (ctx->function_call()->is_global || 
@@ -2073,6 +2075,7 @@ antlrcpp::Any AstBuilderInt::visitProcedural_void_function_call_stmt(PSSParser::
 
 antlrcpp::Any AstBuilderInt::visitProcedural_return_stmt(PSSParser::Procedural_return_stmtContext *ctx) { 
     DEBUG_ENTER("visitProcedural_return_stmt");
+    checkStmtEnd(ctx->procedural_stmt_end());
     ast::IExpr *expr = ctx->expression()?mkExpr(ctx->expression()):0;
     ast::IProceduralStmtReturn *stmt = m_factory->mkProceduralStmtReturn(expr);
     // Without this the statement has no location, so a diagnostic about it
@@ -2125,7 +2128,13 @@ antlrcpp::Any AstBuilderInt::visitProcedural_repeat_stmt(PSSParser::Procedural_r
 
         m_exec_stmt = stmt;
         m_exec_stmt_cnt++;
-    } else if (ctx->is_repeat_while) {
+    } else if (ctx->is_repeat_while || ctx->is_do_while) {
+        // `do { } while (c);` (PSS155) is built as `repeat { } while (c);`.
+        if (ctx->is_do_while) {
+            reportCompatForm(ctx->is_do_while,
+                "'do { } while (c);' is C; PSS writes 'repeat { } while (c);'",
+                "PSS155");
+        }
         ast::IScopeChild *body = mkExecStmt(ctx->procedural_stmt());
         // `repeat ; while (...);` -- an empty statement -- leaves body null.
         if (body) {
@@ -2262,6 +2271,7 @@ antlrcpp::Any AstBuilderInt::visitProcedural_if_else_stmt(PSSParser::Procedural_
     std::vector<PSSParser::Procedural_else_if_clauseContext *> links =
         ctx->procedural_else_if_clause();
     for (PSSParser::Procedural_else_if_clauseContext *link : links) {
+        reportStraySemicolon(link->stray);
         cond = mkExpr(link->expression());
         if_s = mkExecStmt(link->procedural_stmt());
         clause = m_factory->mkProceduralStmtIfClause(
@@ -2272,6 +2282,7 @@ antlrcpp::Any AstBuilderInt::visitProcedural_if_else_stmt(PSSParser::Procedural_
     }
 
     PSSParser::Procedural_stmtContext *else_ctx = ctx->procedural_stmt(1);
+    reportStraySemicolon(ctx->stray);
 
     // The loop is greedy, so an `else if` is a link above. Should a parse
     // ever leave one as the final `else`, it is still flattened here, as
@@ -2353,6 +2364,7 @@ antlrcpp::Any AstBuilderInt::visitProcedural_match_stmt(PSSParser::Procedural_ma
 
 antlrcpp::Any AstBuilderInt::visitProcedural_break_stmt(PSSParser::Procedural_break_stmtContext *ctx) { 
     DEBUG_ENTER("visitProcedural_break_stmt");
+    checkStmtEnd(ctx->procedural_stmt_end());
     ast::IProceduralStmtBreak *stmt = m_factory->mkProceduralStmtBreak();
 
     m_exec_stmt = stmt;
@@ -2363,6 +2375,7 @@ antlrcpp::Any AstBuilderInt::visitProcedural_break_stmt(PSSParser::Procedural_br
 
 antlrcpp::Any AstBuilderInt::visitProcedural_continue_stmt(PSSParser::Procedural_continue_stmtContext *ctx) { 
     DEBUG_ENTER("visitProcedural_continue_stmt");
+    checkStmtEnd(ctx->procedural_stmt_end());
     ast::IProceduralStmtContinue *stmt = m_factory->mkProceduralStmtContinue();
 
     m_exec_stmt = stmt;
@@ -2374,6 +2387,7 @@ antlrcpp::Any AstBuilderInt::visitProcedural_continue_stmt(PSSParser::Procedural
 
 antlrcpp::Any AstBuilderInt::visitProcedural_data_declaration(PSSParser::Procedural_data_declarationContext *ctx) { 
     DEBUG_ENTER("visitProcedural_data_declaration");
+    checkStmtEnd(ctx->procedural_stmt_end());
 
     std::vector<PSSParser::Procedural_data_instantiationContext *> items = ctx->procedural_data_instantiation();
     for (std::vector<PSSParser::Procedural_data_instantiationContext *>::const_iterator
@@ -2447,6 +2461,7 @@ antlrcpp::Any AstBuilderInt::visitProcedural_data_declaration(PSSParser::Procedu
 
 antlrcpp::Any AstBuilderInt::visitProcedural_yield_stmt(PSSParser::Procedural_yield_stmtContext *ctx) {
     DEBUG_ENTER("visitProcedural_yield_stmt");
+    checkStmtEnd(ctx->procedural_stmt_end());
 
     m_exec_stmt = m_factory->mkProceduralStmtYield();
     m_exec_stmt_cnt++;
@@ -4062,20 +4077,36 @@ antlrcpp::Any AstBuilderInt::visitUnterminated_constraint_item(PSSParser::Unterm
 	return 0;
 }
 
-void AstBuilderInt::reportUnterminated(Token *close) {
-	if (!m_marker_l) {
+void AstBuilderInt::checkStmtEnd(PSSParser::Procedural_stmt_endContext *end) {
+	// The empty form starts at the '}' it stands before (the rule's predicate).
+	if (end && !end->TOK_SEMICOLON() && end->start
+			&& end->start->getType() == PSSParser::TOK_RCBRACE) {
+		reportUnterminated(end->start, "statement");
+	}
+}
+
+void AstBuilderInt::reportUnterminated(Token *close, const char *what) {
+	reportCompatForm(close,
+		std::string("missing ';' after the last ") + what + ", before '}'",
+		"PSS151");
+}
+
+void AstBuilderInt::reportStraySemicolon(Token *stray) {
+	if (stray) {
+		reportCompatForm(stray, "';' before 'else' ends the 'if'; delete it", "PSS156");
+	}
+}
+
+void AstBuilderInt::reportCompatForm(Token *at, const std::string &msg, const char *code) {
+	if (!m_marker_l || !at) {
 		return;
 	}
 	ast::Location loc;
 	loc.fileid = m_file_id;
-	loc.lineno = close->getLine();
-	loc.linepos = close->getCharPositionInLine() + 1;
-	loc.extent = 1;
-	Marker m(
-		"missing ';' after the last constraint, before '}'",
-		MarkerSeverityE::Error,
-		loc,
-		std::string("PSS151"));
+	loc.lineno = at->getLine();
+	loc.linepos = at->getCharPositionInLine() + 1;
+	loc.extent = at->getText().size();
+	Marker m(msg, MarkerSeverityE::Error, loc, std::string(code));
 	m_marker_l->marker(&m);
 }
 
@@ -4682,6 +4713,7 @@ antlrcpp::Any AstBuilderInt::visitIf_constraint_item(PSSParser::If_constraint_it
 	visitConstraintSetItems(ctx->constraint_set(0));
 	m_constraint_s.pop_back();
 
+	reportStraySemicolon(ctx->stray);
 	if (ctx->constraint_set(1)) {
 		false_c = m_factory->mkConstraintScope();
 		m_constraint_s.push_back(false_c);
@@ -6011,6 +6043,39 @@ void AstBuilderInt::syntaxError(
 		// suppressing by token text alone loses it.
 		RewrittenSyntaxError rewritten = rewriteSyntaxError(
 			msg, sym, symbolIsKeyword(recognizer, offendingSymbol));
+		// A statement's end (procedural_stmt_end) is ';', or nothing before
+		// '}' (PSS151). Anything else fails the rule's predicate, which ANTLR
+		// reports as "no viable alternative"; it is a missing ';'.
+		// The same failure is usually reported a step earlier, by the loop of
+		// the statement's last expression: deciding whether the expression
+		// ends there evaluates the predicate, which fails, so neither going on
+		// nor ending is viable.
+		// A declaration's own loops (more declarators, array dimensions, an
+		// initializer) fail the same way. Like A9 and Q2, only when the
+		// offending token starts a new line: on one line, it is not clear
+		// that a ';' is what is missing.
+		bool noviable = msg.find("no viable alternative") != std::string::npos;
+		bool ends_stmt = rule_idx == PSSParser::RuleProcedural_stmt_end
+			|| (noviable && (rule_idx == PSSParser::RuleProcedural_data_instantiation
+				|| rule_idx == PSSParser::RuleProcedural_data_declaration));
+		if (!ends_stmt && rule_idx == PSSParser::RuleExpression && noviable
+				&& parser->getContext()->parent) {
+			size_t up = static_cast<antlr4::ParserRuleContext *>(
+				parser->getContext()->parent)->getRuleIndex();
+			ends_stmt = up == PSSParser::RuleProcedural_assignment_stmt
+				|| up == PSSParser::RuleProcedural_return_stmt
+				|| up == PSSParser::RuleProcedural_data_instantiation;
+		}
+		if (ends_stmt) {
+			Token *prev = previousDefaultToken(parser, tok_idx);
+			if (sym != "}" && prev && prev->getLine() < offendingSymbol->getLine()) {
+				rewritten = {"expected ';' before '" + sanitizeSymForMessage(sym) + "'", "PSS020"};
+			} else if (rule_idx == PSSParser::RuleProcedural_stmt_end) {
+				// The predicate's own failure must not reach the user as ANTLR
+				// wrote it ("rule ... failed predicate").
+				rewritten = {"syntax error at '" + sanitizeSymForMessage(sym) + "'", "PSS028"};
+			}
+		}
 		bool complainsAboutTheCloser =
 			rewritten.msg.rfind("unexpected ", 0) == 0;
 		if (!suppress && m_last_syntax_error_token_idx >= 0 &&

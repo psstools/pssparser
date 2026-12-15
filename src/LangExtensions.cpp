@@ -57,6 +57,10 @@ const std::vector<ExtDef> &LangExtensions::catalogue() {
     // Add an extension here only once it is implemented: naming one that is
     // not is reported as unknown, rather than accepted and doing nothing.
     static const std::vector<ExtDef> defs = {
+        {"do-while", ExtReport::Ext, 'P', {"PSS155"},
+            "C's 'do { } while (c);', as 'repeat { } while (c);'"},
+        {"semicolon-before-else", ExtReport::Lax, 'P', {"PSS156"},
+            "a ';' between an 'if' body and its 'else'"},
         {"semicolon-optional", ExtReport::Lax, 'P', {"PSS151"},
             "the last item of a block may omit its ';'"},
     };

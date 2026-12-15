@@ -108,9 +108,9 @@ def _dump(src, p_sev=None):
 
 
 def test_only_a_demotable_code_may_be_demoted():
-    assert demotable_codes() == ["PSS151"]
+    assert demotable_codes() == ["PSS151", "PSS155", "PSS156"]
     p = Parser()
-    assert p.demotable_codes() == ["PSS151"]
+    assert p.demotable_codes() == ["PSS151", "PSS155", "PSS156"]
     with pytest.raises(ValueError, match="not a demotable error"):
         p.set_severity("PSS028", "warning")
     with pytest.raises(ValueError, match="severity 'error'"):

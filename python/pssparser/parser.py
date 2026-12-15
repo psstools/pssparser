@@ -144,7 +144,9 @@ class Parser(object):
         """Report the demotable error ``code`` at ``severity`` instead.
 
         Only the codes :meth:`demotable_codes` lists may be demoted -- today
-        ``PSS151``, a block's last constraint written with no ``;``. Each is
+        ``PSS151``, a block's last constraint or statement written with no
+        ``;``; ``PSS155``, C's ``do { } while (c);``; and ``PSS156``, a ``;``
+        before ``else``. Each is
         a construct pssparser builds as if it were written correctly, so a
         demoted marker does not count as an error and the model parses and
         links. ``severity`` is ``"warning"``, ``"info"`` or ``"hint"``.
