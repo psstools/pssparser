@@ -594,3 +594,16 @@ def test_an_instance_function_shadow_must_match():
         "component D : B { function string f(string a); }\n"
         "component pss_top { D d; }\n")],
         "'D::f' and the 'B::f' it overrides disagree about the return type")
+
+
+def test_an_override_s_parameter_counts_follow_the_names():
+    """The message names the override first, so its count comes first. They
+    were printed base-first, so `'D::f' and the 'B::f' it overrides disagree
+    about the number of parameters (2 and 1)` described a one-parameter `D::f`
+    overriding a two-parameter `B::f`."""
+    assert_rejects([("t.pss",
+        "component B { function void f(int a, int b); }\n"
+        "component D : B { function void f(int a); }\n"
+        "component pss_top { D d; }\n")],
+        "'D::f' and the 'B::f' it overrides disagree about the number of "
+        "parameters (1 and 2)")

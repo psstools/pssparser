@@ -28,6 +28,33 @@ Currently: **PSS 3.1** (Public Review Draft, 2026-08-28).
   Only the last item of a `{ }` block may leave the `;` off; a wrong item
   anywhere in a block is reported and recovered from as before.
 
+### Fixed
+
+- Declaration order: an `extend component` of a component declared before a
+  package of struct types reached through those types' fields before the
+  fields' types were bound. A loop iterator over such a field's list took no
+  type (`foreach (it : c.items[i]) { it.val }` was "not a composite scope"),
+  and a bare enum item compared with such a field was reported as used where
+  no enumeration type is expected (PSS130). Both now wait for the types, as a
+  path through such a field already did; a wrong member or item is still
+  reported.
+- `compile if`: `&&` and `||` are lazy, so `compile has(X) && X == 1` no
+  longer reports `X` as not evaluable when it is not declared. An enum item
+  may be written unqualified on the right of `==`/`!=` with an enum-typed
+  left side (7.5.1 i, 8.4.3), and in an enum constant's initializer:
+  `compile if (CUR_MODE == MODE_OFF)` folds.
+- `extend component` of a component declared in a package: `comp` in an
+  action the extension adds was typed by a path that skipped the package, so
+  `this.comp.eng0` was "no member", or left unbound (PSS042).
+- A type position names a type (18.3): `producer_a : do producer_a;`, or a
+  field `producer_a producer_a;`, no longer takes the label or field as its
+  own type, which made `producer_a.out_b` "not a composite scope".
+- PSS009: an override's parameter counts were printed base first, the
+  reverse of the order the message names the two functions.
+- The replicate rules of 11.5.1.1 carry codes: PSS152 (a count that is not a
+  non-negative integer), PSS153 (a label under a replicate with no label
+  array) and PSS154 (a handle declared outside the replicate).
+
 ## 3.8.0 — the formatter token stream and CST in TypeScript
 
 ### Added

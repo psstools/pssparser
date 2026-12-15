@@ -404,6 +404,15 @@ REPRESENTATIVE_MESSAGES = [
     ("PSS150", "annotation parameter 'm' is -129, which does not fit in bit[8]"),
     ("PSS150", "annotation parameter 'name' is given more than once"),
     ("PSS151", "missing ';' after the last constraint, before '}'"),
+    ("PSS152", "replicate count must be an integer expression (int or bit) "
+               "(LRM 11.5.1.1 a); this one is e_t"),
+    ("PSS152", "replicate count is -2; it must not be negative (LRM 11.5.1.1 a)"),
+    ("PSS153", "label 'p' inside a replicate needs an iteration label on the "
+               "replicate (replicate (N) R[]: ...): each copy would declare 'p' "
+               "(LRM 11.5.1.1 f, 11.8.2)"),
+    ("PSS154", "handle 'p0' is declared outside this replicate and would be "
+               "traversed once per copy (LRM 11.5.1.1 g); declare it inside the "
+               "replicate, or index a handle array by the replicate index"),
 ]
 
 
@@ -707,7 +716,8 @@ def test_pss31_band_is_reserved_for_31_diagnostics():
                      "PSS133", "PSS134", "PSS135", "PSS136", "PSS137",
                      "PSS138", "PSS139", "PSS140", "PSS141", "PSS142",
                      "PSS143", "PSS144", "PSS145", "PSS146", "PSS147",
-                     "PSS148", "PSS149", "PSS150", "PSS151"]
+                     "PSS148", "PSS149", "PSS150", "PSS151",
+                     "PSS152", "PSS153", "PSS154"]
 
 
 def test_every_active_pss_marker_is_an_error():

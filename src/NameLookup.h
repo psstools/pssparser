@@ -96,6 +96,20 @@ public:
     ast::ISymbolRefPath *lookupFirst(const ast::IExprId *id);
 
     /**
+     * Look up only what can name a type: a type, an enum, a typedef, a
+     * template type parameter, a package. A field, an action handle, an
+     * activity label, a local, a parameter or a function of the name is
+     * passed over, and the search goes on outward (18.3: "types can be
+     * referenced" -- a name in a type position refers to a type). Without
+     * this, `producer_a : do producer_a;` found the label, the innermost
+     * declaration of the name, as the type it traverses.
+     */
+    NameLookup &typesOnly(bool t) { m_types_only = t; return *this; }
+
+    /** True if `c` declares a value -- not a type, enum or package. */
+    static bool isValueDecl(ast::IScopeChild *c);
+
+    /**
      * `::id`: a member of the global package, and nothing else (18.1.3) --
      * no imports, no enclosing scope.
      */
@@ -465,6 +479,9 @@ private:
      * use: the pre-6.3a lookup, run only to explain a miss.
      */
     bool                            m_all_imports;
+
+    /** See typesOnly(). */
+    bool                            m_types_only = false;
 
     /** The walk passed over an import that does not apply at the use. */
     bool                            m_skipped_imp;

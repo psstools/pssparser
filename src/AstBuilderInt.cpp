@@ -7278,7 +7278,42 @@ bool AstBuilderInt::evalConstantExpression(PSSParser::Constant_expressionContext
     return evalExpression(ctx->expression(), val);
 }
 
-bool AstBuilderInt::evalExpression(PSSParser::ExpressionContext *ctx, int64_t &val) {
+bool AstBuilderInt::evalExpression(
+        PSSParser::ExpressionContext    *ctx,
+        int64_t                         &val,
+        ast::IEnumDecl                  *expected) {
+    if (ctx->lhs && ctx->rhs
+            && (ctx->logical_and_op() || ctx->logical_or_op())) {
+        // `&&` and `||` are lazy (8.5.2): the right operand is not evaluated
+        // when the left decides. A compile-time condition relies on it to
+        // guard a name that may not exist: `compile has(X) && X == 1`.
+        int64_t lhs = 0, rhs = 0;
+        if (!evalExpression(ctx->lhs, lhs)) {
+            return false;
+        }
+        bool is_and = (ctx->logical_and_op() != 0);
+        if (is_and ? !lhs : lhs) {
+            val = is_and ? 0 : 1;
+            return true;
+        }
+        if (!evalExpression(ctx->rhs, rhs)) {
+            return false;
+        }
+        val = (rhs != 0);
+        return true;
+    }
+    if (ctx->lhs && ctx->rhs && ctx->eq_neq_op()) {
+        // The right operand's expected type is the left's (8.4.3), so an
+        // item of the left's enum may be written there unqualified
+        // (7.5.1 i). The left has none, as in the linker (ruling R22).
+        int64_t lhs = 0, rhs = 0;
+        if (!evalExpression(ctx->lhs, lhs)
+                || !evalExpression(ctx->rhs, rhs, enumTypeOfExpr(ctx->lhs))) {
+            return false;
+        }
+        val = (ctx->eq_neq_op()->getText() == "==") ? (lhs == rhs) : (lhs != rhs);
+        return true;
+    }
     if (ctx->cast_expression()) {
         // The value, not converted to the cast's type: what this has always
         // done for a cast in a constant expression.
@@ -7349,7 +7384,10 @@ bool AstBuilderInt::evalExpression(PSSParser::ExpressionContext *ctx, int64_t &v
             if (!evalExpression(ctx->lhs, cond)) {
                 return false;
             }
-            return evalExpression(cond ? ctx->conditional_expr()->true_expr : ctx->conditional_expr()->false_expr, val);
+            return evalExpression(
+                cond ? ctx->conditional_expr()->true_expr : ctx->conditional_expr()->false_expr,
+                val,
+                expected);
         } else {
             return false;
         }
@@ -7377,13 +7415,20 @@ bool AstBuilderInt::evalExpression(PSSParser::ExpressionContext *ctx, int64_t &v
             val = (int64_t)strtod(stripSeparators(txt).c_str(), 0);
             return true;
         } else if (ctx->primary()->paren_expr()) {
-            return evalExpression(ctx->primary()->paren_expr()->expression(), val);
+            return evalExpression(ctx->primary()->paren_expr()->expression(), val, expected);
         } else if (ctx->primary()->compile_has_expr()) {
             val = evalCompileHas(ctx->primary()->compile_has_expr()->ref_path()) ? 1 : 0;
             return true;
         } else if (ctx->primary()->ref_path()) {
             PSSParser::Ref_pathContext *rp = ctx->primary()->ref_path();
             ast::IScopeChild *target = resolveRefPathTarget(rp);
+            if (!target && expected && !rp->static_ref_path() && !rp->bit_slice()
+                    && rp->hierarchical_id()
+                    && rp->hierarchical_id()->member_path_elem().size() == 1
+                    && rp->hierarchical_id()->member_path_elem(0)->member_path_elem_index().empty()) {
+                target = findEnumItem(expected,
+                    rp->hierarchical_id()->member_path_elem(0)->identifier()->getText());
+            }
             if (!target || !evalScopeChildValue(target, val)) {
                 return false;
             }
@@ -7391,6 +7436,68 @@ bool AstBuilderInt::evalExpression(PSSParser::ExpressionContext *ctx, int64_t &v
         }
     }
     return false;
+}
+
+ast::IEnumDecl *AstBuilderInt::enumTypeOfExpr(PSSParser::ExpressionContext *ctx) {
+    while (ctx && ctx->primary() && ctx->primary()->paren_expr()) {
+        ctx = ctx->primary()->paren_expr()->expression();
+    }
+    if (!ctx || !ctx->primary() || !ctx->primary()->ref_path()
+            || ctx->primary()->ref_path()->bit_slice()) {
+        return 0;
+    }
+    return enumTypeOf(resolveRefPathTarget(ctx->primary()->ref_path()));
+}
+
+ast::IEnumItem *AstBuilderInt::findEnumItem(ast::IEnumDecl *decl, const std::string &name) {
+    if (!decl) {
+        return 0;
+    }
+    for (std::vector<ast::IEnumItemUP>::const_iterator
+        it=decl->getItems().begin(); it!=decl->getItems().end(); it++) {
+        if ((*it)->getName() && (*it)->getName()->getId() == name) {
+            return it->get();
+        }
+    }
+    return 0;
+}
+
+ast::IEnumDecl *AstBuilderInt::enumTypeOf(ast::IScopeChild *c) {
+    ast::IField *f = NodeKind::cast<ast::IField>(c);
+    if (!f) {
+        // An enum item names its enum only through the linker's scope
+        // (EnumItem.upper), which is not built yet: a comparison of an item
+        // with an unqualified item has no context, as before.
+        return 0;
+    }
+    ast::IDataTypeUserDefined *ud = NodeKind::cast<ast::IDataTypeUserDefined>(f->getType());
+    if (!ud || !ud->getType_id()) {
+        return 0;
+    }
+    std::vector<std::string> path;
+    for (std::vector<ast::ITypeIdentifierElemUP>::const_iterator
+        it=ud->getType_id()->getElems().begin();
+        it!=ud->getType_id()->getElems().end(); it++) {
+        if (!(*it)->getId() || (*it)->getParams()) {
+            return 0;
+        }
+        path.push_back((*it)->getId()->getId());
+    }
+    if (path.empty()) {
+        return 0;
+    }
+    // The type is named where the field is declared, not where it is read.
+    ast::IScope *start = f->getParent() ? f->getParent() : scope();
+    return NodeKind::cast<ast::IEnumDecl>(
+        resolvePathTarget(start, path, ud->getIs_global()));
+}
+
+ast::IEnumDecl *AstBuilderInt::enumTypeOfAstExpr(ast::IScope *eval_scope, ast::IExpr *expr) {
+    ast::IExprRefPath *rp = NodeKind::cast<ast::IExprRefPath>(expr);
+    if (!rp) {
+        return 0;
+    }
+    return enumTypeOf(resolveRefPathTarget(eval_scope, rp));
 }
 
 /**
@@ -7442,7 +7549,11 @@ bool AstBuilderInt::applyRefPathSelect(PSSParser::Ref_pathContext *rp, int64_t &
     return true;
 }
 
-bool AstBuilderInt::evalAstExpression(ast::IScope *eval_scope, ast::IExpr *expr, int64_t &val) {
+bool AstBuilderInt::evalAstExpression(
+        ast::IScope     *eval_scope,
+        ast::IExpr      *expr,
+        int64_t         &val,
+        ast::IEnumDecl  *expected) {
     if (!expr) {
         return false;
     }
@@ -7463,7 +7574,7 @@ bool AstBuilderInt::evalAstExpression(ast::IScope *eval_scope, ast::IExpr *expr,
         if (!evalAstExpression(eval_scope, c->getCond_e(), cond)) {
             return false;
         }
-        return evalAstExpression(eval_scope, cond ? c->getTrue_e() : c->getFalse_e(), val);
+        return evalAstExpression(eval_scope, cond ? c->getTrue_e() : c->getFalse_e(), val, expected);
     } else if (ast::IExprCompileHas *h = NodeKind::cast<ast::IExprCompileHas>(expr)) {
         if (!h->getRef()) {
             return false;
@@ -7472,11 +7583,39 @@ bool AstBuilderInt::evalAstExpression(ast::IScope *eval_scope, ast::IExpr *expr,
         return true;
     } else if (ast::IExprRefPath *rp = NodeKind::cast<ast::IExprRefPath>(expr)) {
         ast::IScopeChild *target = resolveRefPathTarget(eval_scope, rp);
+        ast::IExprRefPathContext *cr = NodeKind::cast<ast::IExprRefPathContext>(expr);
+        if (!target && expected && cr && !cr->getIs_super() && !cr->getSlice()
+                && cr->getHier_id() && cr->getHier_id()->getElems().size() == 1
+                && cr->getHier_id()->getElems().at(0)->getId()
+                && !cr->getHier_id()->getElems().at(0)->getParams()
+                && cr->getHier_id()->getElems().at(0)->getSubscript().empty()) {
+            // An unqualified item of the enum the context expects (7.5.1 i).
+            target = findEnumItem(expected,
+                cr->getHier_id()->getElems().at(0)->getId()->getId());
+        }
         return target ? evalScopeChildValue(target, val) : false;
     } else if (ast::IExprBin *b = NodeKind::cast<ast::IExprBin>(expr)) {
         int64_t lhs = 0, rhs = 0;
+        if (b->getOp() == ast::ExprBinOp::BinOp_LogAnd || b->getOp() == ast::ExprBinOp::BinOp_LogOr) {
+            // Lazy, as in the parse-tree evaluator (8.5.2).
+            bool is_and = (b->getOp() == ast::ExprBinOp::BinOp_LogAnd);
+            if (!evalAstExpression(eval_scope, b->getLhs(), lhs)) {
+                return false;
+            }
+            if (is_and ? !lhs : lhs) {
+                val = is_and ? 0 : 1;
+                return true;
+            }
+            if (!evalAstExpression(eval_scope, b->getRhs(), rhs)) {
+                return false;
+            }
+            val = (rhs != 0);
+            return true;
+        }
         if (b->getOp() == ast::ExprBinOp::BinOp_Eq || b->getOp() == ast::ExprBinOp::BinOp_Ne) {
-            if (evalAstExpression(eval_scope, b->getLhs(), lhs) && evalAstExpression(eval_scope, b->getRhs(), rhs)) {
+            // The right operand only, as above (8.4.3, ruling R22).
+            if (evalAstExpression(eval_scope, b->getLhs(), lhs)
+                    && evalAstExpression(eval_scope, b->getRhs(), rhs, enumTypeOfAstExpr(eval_scope, b->getLhs()))) {
                 val = (b->getOp() == ast::ExprBinOp::BinOp_Eq) ? (lhs == rhs) : (lhs != rhs);
                 return true;
             }
@@ -8195,7 +8334,8 @@ bool AstBuilderInt::evalEnumItemExpression(
 bool AstBuilderInt::evalScopeChildValue(ast::IScopeChild *target, int64_t &val) {
     if (ast::IField *f = NodeKind::cast<ast::IField>(target)) {
         if (f->getInit()) {
-            return evalAstExpression(f->getParent(), f->getInit(), val);
+            // An enum constant's initializer may name an item unqualified.
+            return evalAstExpression(f->getParent(), f->getInit(), val, enumTypeOf(f));
         }
     } else if (ast::IEnumItem *e = NodeKind::cast<ast::IEnumItem>(target)) {
         // Prefer pre-computed index (set during enum declaration)

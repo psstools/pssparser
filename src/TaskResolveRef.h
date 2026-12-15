@@ -48,6 +48,12 @@ public:
 
     ast::ISymbolRefPath *resolve(ast::ITypeIdentifier *type_id);
 
+    /**
+     * The type identifier to resolve is a data type: its first element is
+     * looked up as a type only (NameLookup::typesOnly).
+     */
+    TaskResolveRef &typesOnly() { m_types_only = true; return *this; }
+
     ast::ISymbolRefPath *resolve(ast::IExpr *ref);
 
     /**
@@ -121,6 +127,7 @@ private:
     /// What a miss is reported as: an unknown "type", or "identifier" for
     /// a name in a value parameter's position.
     const char                          *m_kind;
+    bool                                m_types_only = false;
 
 };
 

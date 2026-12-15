@@ -1292,6 +1292,40 @@ Unlike other errors, this one may be **demoted**: pssparser builds the constrain
 
 Only a plain expression constraint, and only as the last item of a ``{ }`` block: of a constraint declaration, ``with``, ``if``/``else``, ``foreach``, ``forall`` or ``->``.  A missing ``;`` anywhere else (``with a < 5`` with no braces, too), or after ``soft``, ``unique``, ``dist`` or ``default``, is a syntax error, which cannot be demoted.
 
+PSS152
+~~~~~~
+
+**Severity:** error
+
+Replicate count is not a non-negative integer
+
+11.5.1.1 a: a ``replicate`` count "shall be a positive integer expression (int or bit)".  An enum, ``bool`` or other non-integer count is refused, and so is a count that folds to a negative constant.  Only literals and ``const`` fields fold; a count of 0 replicates nothing and is accepted.  Messages:
+
+* ``replicate count must be an integer expression (int or bit) (LRM 11.5.1.1 a); this one is e_t``
+* ``replicate count is -2; it must not be negative (LRM 11.5.1.1 a)``
+
+PSS153
+~~~~~~
+
+**Severity:** error
+
+Label under a replicate with no label array
+
+11.5.1.1 f: "Labels may be used to name sub-activities inside the scope of a replicate statement only if the label_identifier is specified."  Each copy of the body would declare the label again (11.8.2).  Give the replicate a label array, ``replicate (N) R[]: { p: do P; }``, and reach a copy's label as ``R[k].p``.
+
+Message: ``label 'p' inside a replicate needs an iteration label on the replicate (replicate (N) R[]: ...): each copy would declare 'p' (LRM 11.5.1.1 f, 11.8.2)``
+
+PSS154
+~~~~~~
+
+**Severity:** error
+
+Replicate traverses a handle declared outside it
+
+11.5.1.1 g: traversing a named action handle declared outside a replicate "shall not result in multiple traversal" when the replicate is expanded.  Declare the handle inside the replicate, or traverse an element of a handle array indexed by the replicate index (``h[i]``).
+
+Message: ``handle 'p0' is declared outside this replicate and would be traversed once per copy (LRM 11.5.1.1 g); declare it inside the replicate, or index a handle array by the replicate index``
+
 LINT: core-emitted lint
 -----------------------
 

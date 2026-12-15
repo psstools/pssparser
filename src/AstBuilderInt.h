@@ -724,11 +724,43 @@ private:
 
     bool evalConstantExpression(PSSParser::Constant_expressionContext *ctx, int64_t &val);
 
-    bool evalExpression(PSSParser::ExpressionContext *ctx, int64_t &val);
+    /**
+     * Evaluate a parse-tree expression at compile time. *expected* is the
+     * enumeration type the context expects (LRM 7.5.1 i, 8.4.3): the operand
+     * of an equality with an enum-typed operand, or an enum constant's
+     * initializer. Where it is set, a bare identifier that names nothing else
+     * is looked up among that enum's items.
+     */
+    bool evalExpression(
+        PSSParser::ExpressionContext    *ctx,
+        int64_t                         &val,
+        ast::IEnumDecl                  *expected=0);
+
+    /**
+     * The enumeration type of *ctx* when it is a reference to an enum item or
+     * an enum-typed constant, possibly parenthesized; else null.
+     */
+    ast::IEnumDecl *enumTypeOfExpr(PSSParser::ExpressionContext *ctx);
 
     bool applyRefPathSelect(PSSParser::Ref_pathContext *rp, int64_t &val);
 
-    bool evalAstExpression(ast::IScope *eval_scope, ast::IExpr *expr, int64_t &val);
+    bool evalAstExpression(
+        ast::IScope     *eval_scope,
+        ast::IExpr      *expr,
+        int64_t         &val,
+        ast::IEnumDecl  *expected=0);
+
+    /** As enumTypeOfExpr, for an AST expression. */
+    ast::IEnumDecl *enumTypeOfAstExpr(ast::IScope *eval_scope, ast::IExpr *expr);
+
+    /**
+     * The enumeration type a declaration has: an enum item's enum, or the
+     * declared type of an enum-typed field. Null for anything else.
+     */
+    ast::IEnumDecl *enumTypeOf(ast::IScopeChild *c);
+
+    /** The item of *decl* named *name*, or null. */
+    static ast::IEnumItem *findEnumItem(ast::IEnumDecl *decl, const std::string &name);
 
     bool evalAstExpression(ast::IScope *eval_scope, ast::IExpr *expr, std::string &val);
 

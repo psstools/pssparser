@@ -21,6 +21,12 @@
 #include "pssp/ast/IActionHandleField.h"
 #include "pssp/ast/IActivityDecl.h"
 #include "pssp/ast/IActivityLabeledScope.h"
+#include "pssp/ast/IActivityLabeledStmt.h"
+#include "pssp/ast/IActivityActionTypeTraversal.h"
+#include "pssp/ast/IActivityActionHandleTraversal.h"
+#include "pssp/ast/IConstraintStmtField.h"
+#include "pssp/ast/IFieldPool.h"
+#include "pssp/ast/ISymbolFunctionScope.h"
 #include "pssp/ast/IComponent.h"
 #include "pssp/ast/IConstraintBlock.h"
 #include "pssp/ast/IDataTypeUserDefined.h"
@@ -279,7 +285,7 @@ void NameLookup::walk() {
     // name means nothing else (8.2): it is not in that scope (7.5 g), so a
     // declaration further out is the name's meaning by 18.3. Kept for now,
     // with a warning where it is used (warn-first, plan §8).
-    if (m_ref) {
+    if (m_ref || m_types_only) {
         delete m_enum_cand;
     } else if (m_enum_cand) {
         DEBUG("%s is only an enum item of %s",
@@ -620,6 +626,20 @@ ast::ISymbolTypeScope *NameLookup::seekContextType() {
     return 0;
 }
 
+bool NameLookup::isValueDecl(ast::IScopeChild *c) {
+    NodeKind nk(c);
+    return nk.as<ast::IField>() || nk.as<ast::IActionHandleField>()
+        || nk.as<ast::IFieldCompRef>() || nk.as<ast::IFieldRef>()
+        || nk.as<ast::IFieldClaim>() || nk.as<ast::IFieldPool>()
+        || nk.as<ast::IProceduralStmtDataDeclaration>()
+        || nk.as<ast::IConstraintStmtField>()
+        || nk.as<ast::IActivityLabeledStmt>() || nk.as<ast::IActivityLabeledScope>()
+        || nk.as<ast::IActivityActionTypeTraversal>()
+        || nk.as<ast::IActivityActionHandleTraversal>()
+        || nk.as<ast::ISymbolFunctionScope>()
+        || nk.as<ast::IEnumItem>();
+}
+
 bool NameLookup::searchLevel(ast::ISymbolScope *s) {
     // Dispatched by kind here rather than through a visitor: the generated
     // visitor's default for a compound scope (a loop, a template block)
@@ -636,7 +656,7 @@ bool NameLookup::searchLevel(ast::ISymbolScope *s) {
         // Past the enclosing type -- not a `with` block's type, which is
         // pushed above the activity it is written in -- no named
         // sub-activity is left to search.
-        return !m_past_type && searchSubActivity(s);
+        return !m_past_type && !m_types_only && searchSubActivity(s);
     }
 }
 
@@ -730,7 +750,7 @@ bool NameLookup::searchFunction(ast::ISymbolFunctionScope *s) {
 
     // A function scope built from a bare prototype has no plist -- see
     // TaskBuildSymbolTree::visitFunctionPrototype.
-    if (s->getPlist()) {
+    if (s->getPlist() && !m_types_only) {
         std::unordered_map<std::string,int32_t>::const_iterator it =
             s->getPlist()->getSymtab().find(m_id->getId());
         if (it != s->getPlist()->getSymtab().end()) {
@@ -750,7 +770,7 @@ bool NameLookup::searchSymbolDecl(ast::ISymbolDeclaration *s) {
     // `symbol s(A aa) { aa; }`: a symbol's parameters are in scope in its body
     // (11.4), addressed by position like a function's. They are a list on the
     // declaration, not children.
-    for (uint32_t idx=0; idx<s->getParams().size(); idx++) {
+    for (uint32_t idx=0; !m_types_only && idx<s->getParams().size(); idx++) {
         ast::IFunctionParamDecl *p = s->getParams().at(idx).get();
         if (p->getName() && p->getName()->getId() == m_id->getId()) {
             DEBUG("Found %s as a symbol parameter @ %d", m_id->getId().c_str(), idx);
@@ -761,7 +781,8 @@ bool NameLookup::searchSymbolDecl(ast::ISymbolDeclaration *s) {
         }
     }
     // Then its handles, and the labels of its body (11.8).
-    return searchBlock(s) || m_ref || searchSubActivity(s, s->getSub_activity());
+    return searchBlock(s) || m_ref
+        || (!m_types_only && searchSubActivity(s, s->getSub_activity()));
 }
 
 bool NameLookup::searchGenericConstraintFrames() {
@@ -824,6 +845,12 @@ bool NameLookup::searchMembers(ast::ISymbolScope *s, bool order, bool block) {
         idx = visibleExtMember(m_ctxt, t, m_id, idx);
     }
     ast::IScopeChild *c = s->getChildren().at(idx).get();
+
+    if (m_types_only && isValueDecl(c)) {
+        DEBUG("%s is a value here; a type is looked for further out",
+            m_id->getId().c_str());
+        return false;
+    }
 
     // 18.2a/b, 4.7.1.2: in a block, a name is declared from its declaration
     // on. A later declaration is not in scope here, so the search carries on

@@ -92,14 +92,11 @@ void TaskLinkActionCompRefFields::visitComponent(ast::IComponent *i) {
 void TaskLinkActionCompRefFields::visitExtendType(ast::IExtendType *i) {
     DEBUG_ENTER("visitExtendType");
     if (i->getTarget() && i->getTarget()->getTarget()) {
-        ast::IScopeChild *ext_target = m_symtab->resolveAbsPath(
-            i->getTarget()->getTarget());
-        ast::ISymbolScope *target_s = NodeKind::cast<ast::ISymbolScope>(ext_target);
-        if (target_s) {
-            m_symtab->pushScope(target_s);
+        int32_t n = pushAbsPath(i->getTarget()->getTarget());
+        if (n) {
             VisitorBase::visitExtendType(i);
-            m_symtab->popScope();
         }
+        popScopes(n);
     }
     DEBUG_LEAVE("visitExtendType");
 }
@@ -137,17 +134,15 @@ void TaskLinkActionCompRefFields::visitSymbolExtendScope(ast::ISymbolExtendScope
     DEBUG_ENTER("visitSymbolExtendScope");
     ast::IExtendType *ext = NodeKind::cast<ast::IExtendType>(i->getTarget());
     if (ext && ext->getTarget() && ext->getTarget()->getTarget()) {
-        ast::IScopeChild *ext_target = m_symtab->resolveAbsPath(ext->getTarget()->getTarget());
-        ast::ISymbolScope *target_s = NodeKind::cast<ast::ISymbolScope>(ext_target);
-        if (target_s) {
-            m_symtab->pushScope(target_s);
+        int32_t n = pushAbsPath(ext->getTarget()->getTarget());
+        if (n) {
             for (std::vector<ast::IScopeChildUP>::const_iterator
                 it=i->getChildren().begin();
                 it!=i->getChildren().end(); it++) {
                 (*it)->accept(m_this);
             }
-            m_symtab->popScope();
         }
+        popScopes(n);
     }
     DEBUG_LEAVE("visitSymbolExtendScope");
 }
@@ -185,6 +180,42 @@ void TaskLinkActionCompRefFields::linkPrev(ast::ISymbolTypeScope *ts) {
         // Always rebuilt: a specialization's tree starts from a copy, and
         // its own path goes through an ElemKind_TypeSpec step.
         type->getType_id()->setTarget(m_symtab->getScopeSymbolPath(0));
+    }
+}
+
+int32_t TaskLinkActionCompRefFields::pushAbsPath(const ast::ISymbolRefPath *path) {
+    // Every scope on the way, not only the last: `comp`'s type path is the
+    // iterator's path (visitAction), and an extended type in a package
+    // (`extend component host_c` of `host_pkg::host_c`) pushed alone gave a
+    // path that skipped the package -- and so named whatever sat at the
+    // component's index in the root.
+    ast::ISymbolScope *scope = m_symtab->getRootScope();
+    int32_t n = 0;
+    for (uint32_t i=0; scope && i<path->getPath().size(); i++) {
+        const ast::SymbolRefPathElem &elem = path->getPath().at(i);
+        if (elem.idx < 0 || elem.idx >= (int32_t)scope->getChildren().size()) {
+            break;
+        }
+        ast::ISymbolScope *next = NodeKind::cast<ast::ISymbolScope>(
+            scope->getChildren().at(elem.idx).get());
+        if (!next) {
+            break;
+        }
+        m_symtab->pushScope(next, elem.kind);
+        n++;
+        scope = next;
+    }
+    if (n != (int32_t)path->getPath().size()) {
+        // Not a path of scopes to the end: link nothing under it.
+        popScopes(n);
+        return 0;
+    }
+    return n;
+}
+
+void TaskLinkActionCompRefFields::popScopes(int32_t n) {
+    for (int32_t i=0; i<n; i++) {
+        m_symtab->popScope();
     }
 }
 
