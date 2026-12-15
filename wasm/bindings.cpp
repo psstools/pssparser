@@ -141,6 +141,16 @@ public:
         }
         return out + "]";
     }
+    /* IParserSession::enableExtension; "" is every source. */
+    bool enableExtension(const std::string &name, const std::string &file) {
+        return m_session->enableExtension(name, file);
+    }
+    /* IParserSession::extensionsJson. */
+    std::string extensionsJson() const { return m_session->extensionsJson(); }
+    /* IParserSession::pathGlobMatches. */
+    bool pathGlobMatches(const std::string &pattern, const std::string &relPath) const {
+        return m_session->pathGlobMatches(pattern, relPath);
+    }
     void setCollectDocstrings(bool c) { m_session->setCollectDocstrings(c); }
     bool getCollectDocstrings() const { return m_session->getCollectDocstrings(); }
     void setCollectComments(bool c) { m_session->setCollectComments(c); }
@@ -663,6 +673,9 @@ EMSCRIPTEN_BINDINGS(pssparser) {
         .function("setMaxErrors", &ParserSession::setMaxErrors)
         .function("setSeverityOverride", &ParserSession::setSeverityOverride)
         .function("demotableCodesJson", &ParserSession::demotableCodesJson)
+        .function("enableExtension", &ParserSession::enableExtension)
+        .function("extensionsJson", &ParserSession::extensionsJson)
+        .function("pathGlobMatches", &ParserSession::pathGlobMatches)
         .function("setCollectDocstrings", &ParserSession::setCollectDocstrings)
         .function("getCollectDocstrings", &ParserSession::getCollectDocstrings)
         .function("setCollectComments", &ParserSession::setCollectComments)

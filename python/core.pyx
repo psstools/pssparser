@@ -1505,6 +1505,15 @@ cdef class ParserSession(object):
         cdef const std_vector[cpp_string] *v = &self._hndl.demotableCodes()
         return [v[0][i].decode() for i in range(v.size())]
 
+    def enableExtension(self, str name, str file=""):
+        return self._hndl.enableExtension(name.encode(), file.encode())
+
+    def extensionsJson(self):
+        return self._hndl.extensionsJson().decode()
+
+    def pathGlobMatches(self, str pattern, str relPath):
+        return self._hndl.pathGlobMatches(pattern.encode(), relPath.encode())
+
     def setCollectDocstrings(self, bool c):
         self._hndl.setCollectDocstrings(c)
 

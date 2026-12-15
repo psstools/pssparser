@@ -2905,6 +2905,38 @@ class CoreChecker(CheckerBase):
             ),
         ),
 
+        # -- Language extensions (docs/extensions.rst).  The core reports
+        # both, on the enabling form.
+        MarkerDef(
+            id="PSSP207",
+            name="unknown-extension",
+            tier="tool",
+            severity="warning",
+            summary="An extension-enabling form names no known extension",
+            detail=(
+                "The ``id`` of an ``@pssp_ext_pkg::allow`` annotation, or a name in "
+                "a ``// pssparser allow`` comment, is not an extension this "
+                "pssparser implements (``pssparser --list-language-extensions``).  "
+                "Usually a typo; the message suggests the nearest match.  The "
+                "other names in the form still apply."
+            ),
+        ),
+        MarkerDef(
+            id="PSSP208",
+            name="unused-extension",
+            tier="tool",
+            severity="warning",
+            summary="An extension-enabling form accepted nothing",
+            detail=(
+                "An ``@pssp_ext_pkg::allow`` annotation or ``// pssparser allow`` "
+                "comment covers no code that needed an extension it names.  "
+                "Usually the code was rewritten in standard PSS: delete the "
+                "form, so that it does not excuse new code.  Reported after "
+                "the link, when every use is known; a parse with no link "
+                "reports none."
+            ),
+        ),
+
         # -- Rule files (pss-rules-format.md §6.3; lint-core-plan.md §6).
         # Reported by the C++ rule loader, located in the rule file.  A bad
         # rule is left out; the rest of its file loads.

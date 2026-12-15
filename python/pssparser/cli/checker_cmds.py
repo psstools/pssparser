@@ -61,6 +61,21 @@ def cmd_list_markers(
     return 0
 
 
+def cmd_list_language_extensions(stdout: TextIO | None = None) -> int:
+    """Print the language extensions (docs/extensions.rst); exit code 0."""
+    from pssparser.parser import extensions
+    out = stdout or sys.stdout
+    exts = extensions()
+    out.write(f"Language extensions ({len(exts)}):\n")
+    for e in exts:
+        codes = f" [{', '.join(e['codes'])}]" if e["codes"] else ""
+        out.write(f"  {e['name']:<24} {e['report']:<8} {e['layer']:<10} "
+                  f"{e['summary']}{codes}\n")
+    out.write("Enable one with --allow NAME, '[language] extensions' in "
+              ".pssparser.toml, or @pssp_ext_pkg::allow in the source.\n")
+    return 0
+
+
 def cmd_list_extensions(
     manager: CheckerManager,
     stdout: TextIO | None = None,

@@ -110,6 +110,7 @@ _ROOT_SCHEMA: Dict[str, Tuple[type, str]] = {
     "lint": (dict, "lint profile, rule selection and per-rule options"),
     "output": (dict, "output settings"),
     "waivers": (dict, "source-waiver settings"),
+    "language": (dict, "language extensions in force"),
 }
 
 _LINT_SCHEMA: Dict[str, Tuple[tuple, str]] = {
@@ -130,6 +131,19 @@ _OVERRIDE_SCHEMA: Dict[str, Tuple[tuple, str]] = {
     "select": ((list,), "array of rule selectors added for these files"),
     "ignore": ((list,), "array of rule selectors removed for these files"),
     "rule": ((dict,), "table of per-rule option tables for these files"),
+}
+
+#: ``[language]`` (docs/extensions.rst).  Not ``[extensions]``, which
+#: configures checker plug-ins.
+_LANGUAGE_SCHEMA: Dict[str, Tuple[tuple, str]] = {
+    "extensions": ((list,), "array of language extensions enabled in every file"),
+    "overrides": ((list,), "array of per-path tables: files, extensions"),
+}
+
+#: Keys of one ``[[language.overrides]]`` table.
+_LANGUAGE_OVERRIDE_SCHEMA: Dict[str, Tuple[tuple, str]] = {
+    "files": ((list,), "array of globs, relative to this file's directory"),
+    "extensions": ((list,), "array of language extensions enabled in these files"),
 }
 
 _OUTPUT_SCHEMA: Dict[str, Tuple[tuple, str]] = {
@@ -228,6 +242,13 @@ class ResolvedConfig:
     #: ``select``, ``ignore``, ``rule``), in order; globs are relative to
     #: :attr:`base_dir`.
     lint_overrides: List[Dict[str, Any]] = field(default_factory=list)
+
+    #: ``[language] extensions`` and ``--allow``: language extensions
+    #: enabled in every file (docs/extensions.rst).
+    language_extensions: List[str] = field(default_factory=list)
+    #: ``[[language.overrides]]``: ``files`` (globs relative to
+    #: :attr:`base_dir`) and the ``extensions`` enabled in them.
+    language_overrides: List[Dict[str, Any]] = field(default_factory=list)
 
     #: Resolved by :func:`validate_against_registry`: the enabled lint rule
     #: IDs for a file no override matches, and every lint rule ID (so a
@@ -438,6 +459,7 @@ def _validate_table(data: Dict[str, Any], source: str) -> Dict[str, Any]:
     _validate_checker(data.get("checker"), source)
     _validate_extensions(data.get("extensions"), source)
     _validate_lint(data.get("lint"), source)
+    _validate_language(data.get("language"), source)
     _validate_flat("output", data.get("output"), _OUTPUT_SCHEMA, source)
     _validate_flat("waivers", data.get("waivers"), _WAIVERS_SCHEMA, source)
 
@@ -490,6 +512,47 @@ def _validate_lint(table: Any, source: str) -> None:
             )
     for i, ov in enumerate(table.get("overrides") or []):
         _validate_override(ov, f"lint.overrides[{i}]", source)
+
+
+def _check_language_extensions(names: List[str], where: str, source: str) -> None:
+    """Each of *names* is a language extension pssparser implements."""
+    from pssparser.parser import extensions
+    known = [e["name"] for e in extensions()]
+    for name in names:
+        if name not in known:
+            hint = suggest(name, known)
+            detail = f"did you mean '{hint}'?" if hint else (
+                "one of " + ", ".join(known))
+            raise ConfigError(
+                f"{source}: '{where}' names unknown language extension "
+                f"'{name}'; {detail}")
+
+
+def _validate_language(table: Any, source: str) -> None:
+    """``[language]``: ``extensions`` and ``[[language.overrides]]``."""
+    if table is None:
+        return
+    _validate_flat("language", table, _LANGUAGE_SCHEMA, source)
+    if "extensions" in table:
+        _require_str_list(table["extensions"], "language.extensions", source)
+        _check_language_extensions(table["extensions"], "language.extensions", source)
+    for i, ov in enumerate(table.get("overrides") or []):
+        where = f"language.overrides[{i}]"
+        if not isinstance(ov, dict):
+            raise ConfigError(
+                f"{source}: '{where}' must be a table ([[language.overrides]]), "
+                f"got {_describe(ov)}")
+        for key, value in ov.items():
+            if key not in _LANGUAGE_OVERRIDE_SCHEMA:
+                raise _unknown_key(f"[[language.overrides]] ({where})", key,
+                                   _LANGUAGE_OVERRIDE_SCHEMA, source)
+            _require_str_list(value, f"{where}.{key}", source)
+        if not ov.get("files"):
+            raise ConfigError(
+                f"{source}: '{where}' needs 'files', an array of globs relative to "
+                "this file's directory, e.g. files = [\"vendor/**\"]")
+        _check_language_extensions(ov.get("extensions") or [],
+                                   f"{where}.extensions", source)
 
 
 def _validate_override(ov: Any, where: str, source: str) -> None:
@@ -736,6 +799,15 @@ def _merge(cfg: ResolvedConfig, table: Dict[str, Any], source: str,
             bucket[opt] = value
             cfg.provenance[f"lint.rule.{name}.{opt}"] = source
 
+    language = table.get("language") or {}
+    if "extensions" in language:
+        # Arrays replace a lower layer's, like every other array.
+        cfg.language_extensions = list(language["extensions"])
+        cfg.provenance["language.extensions"] = source
+    if "overrides" in language:
+        cfg.language_overrides = [dict(ov) for ov in language["overrides"]]
+        cfg.provenance["language.overrides"] = source
+
     output = table.get("output") or {}
     if "show-hints" in output:
         cfg.show_hints = output["show-hints"]
@@ -830,6 +902,15 @@ def _apply_cli_overrides(cfg: ResolvedConfig, args) -> None:
             prior = cfg.provenance.get(key)
             cfg.provenance[key] = (
                 f"{prior} + command line" if prior else "command line")
+    allow = getattr(args, "allow", None)
+    if allow:
+        _check_language_extensions(allow, "--allow", "command line")
+        # Added to the configured list: '--allow X' enables one more.
+        cfg.language_extensions = cfg.language_extensions + [
+            n for n in allow if n not in cfg.language_extensions]
+        prior = cfg.provenance.get("language.extensions")
+        cfg.provenance["language.extensions"] = (
+            f"{prior} + command line" if prior else "command line")
     if getattr(args, "no_baseline", False):
         if "lint.baseline" in cfg.provenance:
             overridden.append("lint.baseline")
@@ -1229,6 +1310,15 @@ def format_show_config(cfg: ResolvedConfig, rule_sources=None,
     for i, ov in enumerate(cfg.lint_overrides):
         lines.append(f"  {f'lint.overrides[{i}]':<34} {_render_override(ov):<24} "
                      f"{prov('lint.overrides')}")
+
+    lines.append("")
+    lines.append("Language:")
+    row("language.extensions", ", ".join(cfg.language_extensions) or "(none)")
+    for i, ov in enumerate(cfg.language_overrides):
+        text = (f"{', '.join(ov.get('files') or [])} -> "
+                f"{', '.join(ov.get('extensions') or []) or '(none)'}")
+        lines.append(f"  {f'language.overrides[{i}]':<34} {text:<24} "
+                     f"{prov('language.overrides')}")
 
     if rule_sources is not None:
         lines.append("")

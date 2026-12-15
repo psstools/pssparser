@@ -90,6 +90,22 @@ PSSPARSER_C_API int pssp_session_set_severity_override(
 /** The codes pssp_session_set_severity_override accepts: a JSON array of
  *  strings (today ["PSS151"]). */
 PSSPARSER_C_API const char *pssp_session_demotable_codes_json(pssp_session *s);
+/**
+ * Enables language extension `name` (docs/extensions.rst) in the source
+ * named `file` (as it is parsed), or in every source when `file` is NULL or
+ * "". Returns 1, or 0, changing nothing, for an unknown name.
+ */
+PSSPARSER_C_API int pssp_session_enable_extension(
+    pssp_session *s, const char *name, const char *file);
+/** The extensions pssparser implements: a JSON array of {"name", "report",
+ *  "layer", "codes", "summary"}. */
+PSSPARSER_C_API const char *pssp_session_extensions_json(pssp_session *s);
+/** Whether the configuration glob `pattern` takes `rel_path` ('/' separated,
+ *  relative to the configuration's directory), by the rule of
+ *  `[[lint.overrides]] files`: 1 or 0. For matching a per-path table's
+ *  globs to the files given to pssp_session_enable_extension. */
+PSSPARSER_C_API int pssp_session_path_glob_matches(
+    pssp_session *s, const char *pattern, const char *rel_path);
 PSSPARSER_C_API void pssp_session_set_collect_docstrings(pssp_session *s, int c);
 PSSPARSER_C_API int pssp_session_get_collect_docstrings(pssp_session *s);
 /** Implies docstring collection. */

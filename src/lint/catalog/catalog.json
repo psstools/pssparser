@@ -2222,6 +2222,38 @@
    "lrm": []
   },
   {
+   "id": "PSSP207",
+   "name": "unknown-extension",
+   "tier": "tool",
+   "family": "",
+   "since": "",
+   "status": "active",
+   "severity": "warning",
+   "aliases": [],
+   "replaced_by": [],
+   "default_enabled": true,
+   "minimal": false,
+   "summary": "An extension-enabling form names no known extension",
+   "detail": "The ``id`` of an ``@pssp_ext_pkg::allow`` annotation, or a name in a ``// pssparser allow`` comment, is not an extension this pssparser implements (``pssparser --list-language-extensions``).  Usually a typo; the message suggests the nearest match.  The other names in the form still apply.",
+   "lrm": []
+  },
+  {
+   "id": "PSSP208",
+   "name": "unused-extension",
+   "tier": "tool",
+   "family": "",
+   "since": "",
+   "status": "active",
+   "severity": "warning",
+   "aliases": [],
+   "replaced_by": [],
+   "default_enabled": true,
+   "minimal": false,
+   "summary": "An extension-enabling form accepted nothing",
+   "detail": "An ``@pssp_ext_pkg::allow`` annotation or ``// pssparser allow`` comment covers no code that needed an extension it names.  Usually the code was rewritten in standard PSS: delete the form, so that it does not excuse new code.  Reported after the link, when every use is known; a parse with no link reports none.",
+   "lrm": []
+  },
+  {
    "id": "PSSP210",
    "name": "rule-file-structure",
    "tier": "tool",

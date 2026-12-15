@@ -135,6 +135,33 @@ public:
     /** The codes setSeverityOverride accepts (today: PSS151). */
     virtual const std::vector<std::string> &demotableCodes() const = 0;
 
+    /**
+     * Enable language extension `name` (docs/extensions.rst) in the source
+     * named `file` (as parseSource() is given it), or in every source when
+     * `file` is empty, from the next parse on. A configuration's globs are
+     * the host's to match (pathGlobMatches). Returns false, changing
+     * nothing, for a name extensionsJson() does not list.
+     */
+    virtual bool enableExtension(const std::string &name, const std::string &file) = 0;
+
+    /**
+     * Whether the configuration glob `pattern` takes `relPath`, a path '/'
+     * separated and relative to the configuration's directory: the rule of
+     * `[[lint.overrides]] files` (`*` and `?` within a step, `**` across
+     * steps, `[abc]` a class; a pattern without '/' matches a name at any
+     * depth; a matched directory takes everything under it). A host
+     * matching another per-path table to its files uses this, so that every
+     * table takes the same files.
+     */
+    virtual bool pathGlobMatches(const std::string &pattern, const std::string &relPath) const = 0;
+
+    /**
+     * The extensions pssparser implements: a JSON array of
+     * {"name", "report": "warning"|"note", "layer": "parse"|"link"|"semantics",
+     * "codes": [...], "summary"}, in name order.
+     */
+    virtual std::string extensionsJson() const = 0;
+
     virtual void setCollectDocstrings(bool c) = 0;
 
     virtual bool getCollectDocstrings() const = 0;

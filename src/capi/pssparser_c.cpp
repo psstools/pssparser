@@ -122,6 +122,26 @@ const char *pssp_session_demotable_codes_json(pssp_session *s) {
     return s->ret(jsonStringArray(s->session->demotableCodes()));
 }
 
+int pssp_session_enable_extension(
+        pssp_session *s, const char *name, const char *file) {
+    if (!name) {
+        return 0;
+    }
+    return s->session->enableExtension(name, file ? file : "") ? 1 : 0;
+}
+
+const char *pssp_session_extensions_json(pssp_session *s) {
+    return s->ret(s->session->extensionsJson());
+}
+
+int pssp_session_path_glob_matches(
+        pssp_session *s, const char *pattern, const char *rel_path) {
+    if (!pattern || !rel_path) {
+        return 0;
+    }
+    return s->session->pathGlobMatches(pattern, rel_path) ? 1 : 0;
+}
+
 void pssp_session_set_collect_docstrings(pssp_session *s, int c) {
     s->session->setCollectDocstrings(c != 0);
 }

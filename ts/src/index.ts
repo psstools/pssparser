@@ -27,6 +27,7 @@ export {
   ParseException,
   createParser,
   type InactiveRegion,
+  type LanguageExtension,
   type ParserOptions,
   type ProfileInfo,
   type RefTargetStats,

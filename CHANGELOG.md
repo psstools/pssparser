@@ -14,6 +14,18 @@ Currently: **PSS 3.1** (Public Review Draft, 2026-08-28).
 
 ### Added
 
+- Language extensions (`docs/extensions.rst`): non-standard PSS accepted where
+  a model enables it, for models written for other tools. In the source,
+  `@pssp_ext_pkg::allow {.id = "NAME"}` (the element that follows, or,
+  standalone, the rest of the scope) or `// pssparser allow NAME`, with a
+  waiver's spans; for a project, `[language] extensions = [...]` and
+  `[[language.overrides]]` in `.pssparser.toml`, `--allow NAME`,
+  `Parser.enable_extension()` (TypeScript `enableExtension()`, C
+  `pssp_session_enable_extension`). Each use is reported, a form naming an
+  unknown extension is PSSP207, and one that accepted nothing PSSP208.
+  `--list-language-extensions` and `pssparser.parser.extensions()` list them.
+  The first is `semicolon-optional`: PSS151 becomes a warning where it is
+  enabled, and without it the error names the extension.
 - PSS151, a demotable error: the last expression constraint of a `{ }` block
   written with no `;` (`do A with { a == 1; b == 2 };`). It was a syntax error
   (PSS028) that stopped the build; it is now reported at the `}` and the

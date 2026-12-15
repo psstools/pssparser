@@ -25,6 +25,7 @@
 
 namespace pssp {
 
+class LangExtensions;
 
 class ILinker;
 using ILinkerUP=std::unique_ptr<ILinker>;
@@ -32,6 +33,13 @@ class ILinker {
 public:
 
     virtual ~ILinker() { }
+
+    /**
+     * The language extensions in force (docs/extensions.rst): the passes
+     * ask it whether one is enabled where they decide. Null, the default,
+     * enables none.
+     */
+    virtual void setExtensions(LangExtensions *ext) { (void)ext; }
 
     virtual ast::IRootSymbolScope *link(
         IMarkerListener                         *marker_l,

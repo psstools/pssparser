@@ -47,6 +47,9 @@ def lib():
         "pssp_session_set_max_errors": (None, [P, I32]),
         "pssp_session_set_severity_override": (I, [P, S, S]),
         "pssp_session_demotable_codes_json": (S, [P]),
+        "pssp_session_enable_extension": (I, [P, S, S]),
+        "pssp_session_extensions_json": (S, [P]),
+        "pssp_session_path_glob_matches": (I, [P, S, S]),
         "pssp_session_set_collect_docstrings": (None, [P, I]),
         "pssp_session_get_collect_docstrings": (I, [P]),
         "pssp_session_set_collect_comments": (None, [P, I]),
@@ -158,6 +161,21 @@ UNTERMINATED = (
     "component pss_top {\n"
     "  action A { rand int a; constraint { a == 1 } }\n"
     "}\n")
+
+
+def test_a_language_extension(lib, session):
+    s = session
+    names = [e["name"] for e in json.loads(lib.pssp_session_extensions_json(s))]
+    assert "semicolon-optional" in names
+    assert lib.pssp_session_enable_extension(s, b"no-such-extension", None) == 0
+    assert lib.pssp_session_enable_extension(s, b"semicolon-optional", b"t.pss") == 1
+    assert lib.pssp_session_path_glob_matches(s, b"vendor/**", b"vendor/a/b.pss") == 1
+    assert lib.pssp_session_path_glob_matches(s, b"vendor/**", b"src/b.pss") == 0
+    assert lib.pssp_session_begin_parse(s) == 1
+    assert _parse(lib, s, "t.pss", UNTERMINATED) == 1
+    m = [x for x in json.loads(lib.pssp_session_markers_json(s)) if x["code"] == "PSS151"]
+    assert [x["severity"] for x in m] == ["warning"]
+    assert "extension 'semicolon-optional'" in m[0]["message"]
 
 
 def test_a_demoted_error(lib, session):

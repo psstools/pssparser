@@ -171,6 +171,15 @@ def cmd_parse(
                 parser.set_severity(code, sev)
             elif sev == "off":
                 parser.set_severity(code, "warning")
+    # Language extensions (docs/extensions.rst): everywhere, then per path,
+    # the globs relative to the configuration's directory.
+    if config is not None:
+        # getattr: callers outside the CLI pass stand-in config objects.
+        for name in getattr(config, "language_extensions", ()):
+            parser.enable_extension(name)
+        for ov in getattr(config, "language_overrides", ()):
+            for name in ov.get("extensions") or []:
+                parser.enable_extension(name, ov["files"], base_dir=config.base_dir)
     linked_root = None
     extra_timings: dict = {}
     # What the waiver pass may rely on: whether the AST exists (annotation

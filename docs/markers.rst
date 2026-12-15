@@ -1723,6 +1723,28 @@ A baseline entry matched fewer findings than it recorded
 
 The baseline records a finding that this run no longer reports: it was fixed, or the code changed enough to be a different finding.  The diagnostic points at the entry in the baseline file.  Rewrite the baseline with ``--write-baseline`` so that the finding cannot come back unnoticed.  It is reported only for an entry whose file was checked and whose rule ran, so checking a subset of the files, or turning a rule off, does not make entries stale.
 
+PSSP207
+~~~~~~~
+
+**Severity:** warning
+
+**Name:** ``unknown-extension``; **Tier:** tool
+
+An extension-enabling form names no known extension
+
+The ``id`` of an ``@pssp_ext_pkg::allow`` annotation, or a name in a ``// pssparser allow`` comment, is not an extension this pssparser implements (``pssparser --list-language-extensions``).  Usually a typo; the message suggests the nearest match.  The other names in the form still apply.
+
+PSSP208
+~~~~~~~
+
+**Severity:** warning
+
+**Name:** ``unused-extension``; **Tier:** tool
+
+An extension-enabling form accepted nothing
+
+An ``@pssp_ext_pkg::allow`` annotation or ``// pssparser allow`` comment covers no code that needed an extension it names.  Usually the code was rewritten in standard PSS: delete the form, so that it does not excuse new code.  Reported after the link, when every use is known; a parse with no link reports none.
+
 PSSP210
 ~~~~~~~
 

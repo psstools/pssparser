@@ -164,6 +164,7 @@ void AstLinker::linkPasses(
     pass = "resolving imports";
     {
         ResolveContext imp_ctxt(m_factory, marker_l, symtree);
+        imp_ctxt.setLangExtensions(m_lang_ext);
         TaskResolveImports(&imp_ctxt).resolveAll(symtree);
     }
 
@@ -180,6 +181,7 @@ void AstLinker::linkPasses(
     pass = "checking imports";
     {
         ResolveContext chk_ctxt(m_factory, marker_l, symtree);
+        chk_ctxt.setLangExtensions(m_lang_ext);
         TaskCheckImports(&chk_ctxt).check(symtree, 1 /* the bundled stdlib */);
     }
 
@@ -187,6 +189,7 @@ void AstLinker::linkPasses(
 
     uint64_t resolve_s = time_ms();
     ResolveContext ctxt(m_factory, marker_l, symtree);
+    ctxt.setLangExtensions(m_lang_ext);
 
     // Which package each extension-contributed member came from. The pass
     // above moved those members into the extended type; this is what lets

@@ -49,6 +49,9 @@
 
 namespace pssp {
 
+class LangExtensions;
+
+
 
 
 
@@ -141,6 +144,14 @@ public:
     void popExtensionCtxt() {
         m_ext_ctxt_s.pop_back();
     }
+
+    /**
+     * The language extensions in force (LangExtensions.h); null when none
+     * are. A pass asks `use(name, loc)` at the location that decides.
+     */
+    void setLangExtensions(LangExtensions *e) { m_lang_ext = e; }
+
+    LangExtensions *langExtensions() const { return m_lang_ext; }
 
     /**
      * Maps a member re-homed by TaskApplyTypeExtensions to the scope that
@@ -538,6 +549,7 @@ private:
     std::vector<ast::ISymbolScope *>                m_ext_ctxt_s;
     std::map<ast::IScopeChild *, ast::ISymbolScope *> m_ext_decl_scope;
     InstanceExtensionMap                            m_inst_exts;
+    LangExtensions                                  *m_lang_ext = 0;
     std::set<ast::IExtendType *>                    m_inst_applied;
     IFactory                                        *m_factory;
     IMarkerListener                                 *m_marker_l;

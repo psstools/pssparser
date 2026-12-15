@@ -1,6 +1,7 @@
+import os
 import time
 from io import StringIO
-from typing import Dict, List, NamedTuple, Optional, Tuple, TextIO
+from typing import Any, Dict, List, NamedTuple, Optional, Tuple, TextIO
 
 #: The marker ID of an internal error -- a defect in pssparser, not in the
 #: model (symbol-resolution-plan.md INV-1). Kept in step with
@@ -118,6 +119,8 @@ class Parser(object):
         #: outside -- reporting it as part of the user's parse time would be a
         #: lie the number gets quoted for.
         self._timings_ns : Dict[str,int] = {}
+        #: enable_extension()'s per-path enables: (name, globs, base dir).
+        self._ext_globs : List[Tuple[str, List[str], str]] = []
 
     def _add_timing(self, phase: str, ns: int) -> None:
         self._timings_ns[phase] = self._timings_ns.get(phase, 0) + ns
@@ -166,6 +169,43 @@ class Parser(object):
         """The error codes :meth:`set_severity` accepts."""
         return list(self._session.demotableCodes())
 
+    def enable_extension(self, name: str, files: Optional[List[str]] = None,
+                         base_dir: Optional[str] = None) -> None:
+        """Enable the language extension ``name`` (``docs/extensions.rst``).
+
+        With no ``files`` it is enabled in every source; otherwise in each
+        source whose path one of the globs takes, by the rule of
+        ``[[lint.overrides]] files``: relative to ``base_dir`` (default: the
+        working directory), ``*`` within a path step, ``**`` across them, a
+        glob without ``/`` matching a name at any depth. Applies to every
+        parse from this point on. A model may also enable one where it needs
+        it, with ``@pssp_ext_pkg::allow`` or ``// pssparser allow``.
+
+        :raises ValueError: ``name`` is not an extension
+            :func:`extensions` lists.
+        """
+        if not any(e["name"] == name for e in extensions()):
+            from pssparser.cli.suggestion import suggest
+            near = suggest(name, [e["name"] for e in extensions()])
+            raise ValueError(
+                f"{name!r} is not a language extension"
+                + (f"; did you mean {near!r}?" if near else ""))
+        if not files:
+            self._session.enableExtension(name, "")
+            return
+        self._ext_globs.append(
+            (name, list(files), os.path.abspath(base_dir or os.getcwd())))
+
+    def _enable_for(self, source: str) -> None:
+        """Enable, for ``source``, the extensions whose globs take it."""
+        if not self._ext_globs:
+            return
+        path = os.path.abspath(source)
+        for name, globs, base in self._ext_globs:
+            rel = os.path.relpath(path, base).replace(os.sep, "/")
+            if any(self._session.pathGlobMatches(g, rel) for g in globs):
+                self._session.enableExtension(name, source)
+
     @property
     def _files(self) -> List['zsp_ast.GlobalScope']:
         """The units parsed since the last link(), core library first.
@@ -188,6 +228,7 @@ class Parser(object):
             self._add_timing("stdlib", time.perf_counter_ns() - t0)
 
     def _parse_one(self, name: str, text: str) -> None:
+        self._enable_for(name)
         if not self._session.parseSource(name, text):
             self._markers = self._session.markers()
             raise ParseException(self._mkErrorMessage(), self._markers)
@@ -350,6 +391,23 @@ class Parser(object):
 
 
 _DEMOTABLE: Optional[List[str]] = None
+
+
+def extensions() -> List[Dict[str, Any]]:
+    """The language extensions pssparser implements, in name order: each a
+    dict with ``name``, ``report`` (``"warning"`` or ``"note"``), ``layer``
+    (``"parse"``, ``"link"`` or ``"semantics"``), ``codes`` (the errors a
+    parse-level one accepts) and ``summary``."""
+    import json
+    global _EXTENSIONS
+    if _EXTENSIONS is None:
+        import pssparser.core as zspp
+        _EXTENSIONS = json.loads(
+            zspp.Factory.inst().mkParserSession().extensionsJson())
+    return [dict(e) for e in _EXTENSIONS]
+
+
+_EXTENSIONS: Optional[List[Dict[str, Any]]] = None
 
 
 def demotable_codes() -> List[str]:

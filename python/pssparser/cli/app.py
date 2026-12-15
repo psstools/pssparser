@@ -104,6 +104,12 @@ def _build_parser() -> argparse.ArgumentParser:
         help="List installed checker extensions and exit",
     )
     query_grp.add_argument(
+        "--list-language-extensions",
+        action="store_true",
+        default=False,
+        help="List the language extensions --allow accepts and exit",
+    )
+    query_grp.add_argument(
         "--describe-checker",
         metavar="NAME",
         default=None,
@@ -356,6 +362,14 @@ def _build_parser() -> argparse.ArgumentParser:
         help="As --stats, but omit wall times so the output is reproducible",
     )
     top.add_argument(
+        "--allow",
+        action="append",
+        default=None,
+        metavar="EXT",
+        help="Enable a language extension in every file (repeatable; "
+             "see --list-language-extensions)",
+    )
+    top.add_argument(
         "--max-errors",
         type=int,
         default=20,
@@ -509,6 +523,10 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.list_extensions:
         return cmd_list_extensions(manager)
+
+    if args.list_language_extensions:
+        from .checker_cmds import cmd_list_language_extensions
+        return cmd_list_language_extensions()
 
     if args.describe is not None:
         return cmd_describe(manager, args.describe)

@@ -232,6 +232,17 @@ function namesOf(json: string): Map<number, string> {
   return names;
 }
 
+/** A language extension (docs/extensions.rst), as `Parser.extensions()` lists it. */
+export interface LanguageExtension {
+  name: string;
+  /** How a use is reported. */
+  report: 'warning' | 'note';
+  layer: 'parse' | 'link' | 'semantics';
+  /** The errors a parse-level extension accepts. */
+  codes: string[];
+  summary: string;
+}
+
 export class Parser {
   #session: ParserSessionHandle | null;
   #label: string;
@@ -323,6 +334,42 @@ export class Parser {
   /** The error codes `setSeverity()` accepts. */
   demotableCodes(): string[] {
     return JSON.parse(this.#require().demotableCodesJson()) as string[];
+  }
+
+  /**
+   * Enable the language extension `name` (docs/extensions.rst) in the
+   * sources named in `files`, as `parses()` is given them, or in every
+   * source when `files` is omitted. Applies to every parse from this point
+   * on. To match a configuration's globs to file names, use
+   * `pathGlobMatches()`. A model may also enable one where it needs it, with
+   * `@pssp_ext_pkg::allow` or `// pssparser allow`.
+   *
+   * @throws Error `name` is not an extension `extensions()` lists.
+   */
+  enableExtension(name: string, files?: string[]): void {
+    const session = this.#require();
+    for (const file of files ?? ['']) {
+      if (!session.enableExtension(name, file)) {
+        throw new Error(
+          `'${name}' is not a language extension; one of ` +
+            this.extensions().map((e) => e.name).join(', '),
+        );
+      }
+    }
+  }
+
+  /** The language extensions pssparser implements, in name order. */
+  extensions(): LanguageExtension[] {
+    return JSON.parse(this.#require().extensionsJson()) as LanguageExtension[];
+  }
+
+  /**
+   * Whether the configuration glob `pattern` takes `relPath` ('/'
+   * separated, relative to the configuration's directory), by the rule of
+   * `[[lint.overrides]] files`.
+   */
+  pathGlobMatches(pattern: string, relPath: string): boolean {
+    return this.#require().pathGlobMatches(pattern, relPath);
   }
 
   /**

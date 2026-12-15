@@ -76,13 +76,20 @@ struct Waiver {
     static bool fromJson(const yaml::Node &n, Waiver &out);
 };
 
-/** The `// pssparser waive` comments in `text` (the lexer's comment tokens). */
+/**
+ * The `// pssparser waive` comments in `text` (the lexer's comment tokens).
+ * `keyword` replaces `waive`: language extensions (LangExtensions.h) read
+ * `// pssparser allow` with the same forms and spans.
+ */
 void collectPragmas(const std::string &path, const std::string &text,
-    std::vector<Waiver> &out);
+    std::vector<Waiver> &out, const std::string &keyword="waive");
 
-/** The `@lint_pkg::waive` annotations in the tree under `root`. */
+/**
+ * The `@lint_pkg::waive` annotations in the tree under `root`; `pkg` and
+ * `name` name another annotation with the same forms and spans.
+ */
 void collectAnnotations(ast::IScopeChild *root, const std::string &path,
-    std::vector<Waiver> &out);
+    std::vector<Waiver> &out, const char *pkg="lint_pkg", const char *name="waive");
 
 /** Sorts waivers by (file, line, col), as collect() returns them. */
 void sortWaivers(std::vector<Waiver> &waivers);
