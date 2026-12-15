@@ -185,6 +185,9 @@ Notes on the harder rows:
 
 Status: steps 1 and 2 done, and `semicolon-optional` for PSS151 (2026-12-15).
 `src/LangExtensions.*`; tests in `tests/python/parsing/test_lang_extensions.py`.
+Step 5 in part: pssc passes `--allow` through (`compile`, `parse`, `cuts`,
+`test`, `build`) and shows each use; it does not read a `[language]` table
+yet, and there is no S extension to gate.
 
 1. Span table: generalise `Waivers` span collection so it yields `allow`
    spans too; build it after parse; expose `isEnabled(ext, file, line, col)`
