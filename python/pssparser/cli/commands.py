@@ -161,6 +161,16 @@ def cmd_parse(
 
     parser = Parser()
     parser.set_max_errors(max_errors)
+    # `[severity] PSS151 = "warning"`: a demotable error is demoted in the
+    # core, before it is counted, or the file would not build at all. "off"
+    # is demoted to a warning here and dropped by the severity map later.
+    if config is not None:
+        for code in parser.demotable_codes():
+            sev = (config.severity or {}).get(code)
+            if sev in ("warning", "info", "hint"):
+                parser.set_severity(code, sev)
+            elif sev == "off":
+                parser.set_severity(code, "warning")
     linked_root = None
     extra_timings: dict = {}
     # What the waiver pass may rely on: whether the AST exists (annotation

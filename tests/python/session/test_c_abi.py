@@ -45,6 +45,8 @@ def lib():
         "pssp_session_free": (None, [P]),
         "pssp_session_last_error": (S, [P]),
         "pssp_session_set_max_errors": (None, [P, I32]),
+        "pssp_session_set_severity_override": (I, [P, S, S]),
+        "pssp_session_demotable_codes_json": (S, [P]),
         "pssp_session_set_collect_docstrings": (None, [P, I]),
         "pssp_session_get_collect_docstrings": (I, [P]),
         "pssp_session_set_collect_comments": (None, [P, I]),
@@ -150,6 +152,27 @@ def test_markers(lib, session):
     assert json.loads(lib.pssp_session_call_markers_json(s)) == markers
     lib.pssp_session_clear_markers(s)
     assert lib.pssp_session_num_markers(s) == 0
+
+
+UNTERMINATED = (
+    "component pss_top {\n"
+    "  action A { rand int a; constraint { a == 1 } }\n"
+    "}\n")
+
+
+def test_a_demoted_error(lib, session):
+    s = session
+    assert json.loads(lib.pssp_session_demotable_codes_json(s)) == ["PSS151"]
+    assert lib.pssp_session_set_severity_override(s, b"PSS028", b"warning") == 0
+    assert lib.pssp_session_set_severity_override(s, b"PSS151", b"error") == 0
+    assert lib.pssp_session_set_severity_override(s, b"PSS151", b"loud") == 0
+    assert lib.pssp_session_set_severity_override(s, b"PSS151", b"warning") == 1
+    assert lib.pssp_session_begin_parse(s) == 1
+    assert _parse(lib, s, "u.pss", UNTERMINATED) == 1
+    assert lib.pssp_session_link(s) == 1
+    assert lib.pssp_session_has_errors(s) == 0
+    markers = json.loads(lib.pssp_session_markers_json(s))
+    assert [(m["severity"], m["line"]) for m in markers] == [("warning", 2)]
 
 
 def test_a_failed_source(lib, session):

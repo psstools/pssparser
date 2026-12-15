@@ -7450,6 +7450,24 @@
       "source": "core"
      },
      {
+      "id": "PSS151",
+      "name": "",
+      "tier": "",
+      "family": "",
+      "since": "",
+      "status": "active",
+      "severity": "error",
+      "aliases": [],
+      "replaced_by": [],
+      "default_enabled": true,
+      "minimal": false,
+      "summary": "Last constraint of a block has no ';' (demotable)",
+      "detail": "B.14: ``expression_constraint_item ::= expression ;``.  The last expression constraint before a block's closing brace is written with no ``;``.  Some tools accept this, and models written for them omit it, most often in an inline ``with`` block.\n\nMessage: ``missing ';' after the last constraint, before '}'``, at the ``}``.\n\nBefore::\n\n    do A with { a == 1; b == 2 };\n\nAfter::\n\n    do A with { a == 1; b == 2; };\n\nUnlike other errors, this one may be **demoted**: pssparser builds the constraint exactly as if the ``;`` were there, so the model is sound either way.  ``[severity] PSS151 = \"warning\"`` in the configuration (or ``\"off\"``), or ``Parser.set_severity(\"PSS151\", \"warning\")`` in the Python API, reports it at that severity and lets the model link.\n\nOnly a plain expression constraint, and only as the last item of a ``{ }`` block: of a constraint declaration, ``with``, ``if``/``else``, ``foreach``, ``forall`` or ``->``.  A missing ``;`` anywhere else (``with a < 5`` with no braces, too), or after ``soft``, ``unique``, ``dist`` or ``default``, is a syntax error, which cannot be demoted.",
+      "lrm": [],
+      "doc_url": "https://psstools.github.io/pssparser/lint-rules.html#pss151",
+      "source": "core"
+     },
+     {
       "id": "PSSP000",
       "name": "internal-error",
       "tier": "tool",
@@ -10276,6 +10294,16 @@
     },
     {
      "id": "PSS150",
+     "name": "",
+     "tier": "",
+     "severity": "error",
+     "status": "active",
+     "aliases": [],
+     "minimal": false,
+     "source": "core"
+    },
+    {
+     "id": "PSS151",
      "name": "",
      "tier": "",
      "severity": "error",

@@ -137,6 +137,35 @@ class Parser(object):
         """
         self._session.setMaxErrors(max_errors)
 
+    def set_severity(self, code: str, severity: str) -> None:
+        """Report the demotable error ``code`` at ``severity`` instead.
+
+        Only the codes :meth:`demotable_codes` lists may be demoted -- today
+        ``PSS151``, a block's last constraint written with no ``;``. Each is
+        a construct pssparser builds as if it were written correctly, so a
+        demoted marker does not count as an error and the model parses and
+        links. ``severity`` is ``"warning"``, ``"info"`` or ``"hint"``.
+        Applies to every parse and link from this point on.
+
+        :raises ValueError: ``code`` is not demotable, or ``severity`` is
+            not one of the three.
+        """
+        from pssparser.core import MarkerSeverityE
+        sevs = {"warning": MarkerSeverityE.Warn, "info": MarkerSeverityE.Info,
+                "hint": MarkerSeverityE.Hint}
+        sev = sevs.get(severity)
+        if sev is None:
+            raise ValueError(
+                f"severity {severity!r} is not one of {', '.join(sevs)}")
+        if not self._session.setSeverityOverride(code, int(sev)):
+            raise ValueError(
+                f"{code!r} is not a demotable error; only "
+                f"{', '.join(self.demotable_codes())} can be demoted")
+
+    def demotable_codes(self) -> List[str]:
+        """The error codes :meth:`set_severity` accepts."""
+        return list(self._session.demotableCodes())
+
     @property
     def _files(self) -> List['zsp_ast.GlobalScope']:
         """The units parsed since the last link(), core library first.
@@ -318,3 +347,17 @@ class Parser(object):
     @property
     def root(self) -> 'zsp_ast.RootSymbolScope':
         return self._root
+
+
+_DEMOTABLE: Optional[List[str]] = None
+
+
+def demotable_codes() -> List[str]:
+    """The error codes a host may demote (:meth:`Parser.set_severity`),
+    as the core lists them; without building a :class:`Parser`."""
+    global _DEMOTABLE
+    if _DEMOTABLE is None:
+        import pssparser.core as zspp
+        _DEMOTABLE = list(
+            zspp.Factory.inst().mkParserSession().demotableCodes())
+    return list(_DEMOTABLE)

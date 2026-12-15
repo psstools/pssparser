@@ -296,6 +296,36 @@ export class Parser {
   }
 
   /**
+   * Report the demotable error `code` at `severity` instead.
+   *
+   * Only the codes `demotableCodes()` lists may be demoted -- today `PSS151`,
+   * a block's last constraint written with no `;`. Each is a construct
+   * pssparser builds as if it were written correctly, so a demoted marker
+   * does not count as an error and the model parses and links. Applies to
+   * every parse and link from this point on.
+   *
+   * @throws Error `code` is not demotable, or `severity` is not one of the
+   *   three.
+   */
+  setSeverity(code: string, severity: 'warning' | 'info' | 'hint'): void {
+    const session = this.#require();
+    if (!['warning', 'info', 'hint'].includes(severity)) {
+      throw new Error(`severity '${severity}' is not one of warning, info, hint`);
+    }
+    if (!session.setSeverityOverride(code, severity)) {
+      throw new Error(
+        `'${code}' is not a demotable error; only ` +
+          `${this.demotableCodes().join(', ')} can be demoted`,
+      );
+    }
+  }
+
+  /** The error codes `setSeverity()` accepts. */
+  demotableCodes(): string[] {
+    return JSON.parse(this.#require().demotableCodesJson()) as string[];
+  }
+
+  /**
    * Parse in-memory sources.
    *
    * Throws `ParseException` if any source produces an error-severity marker,

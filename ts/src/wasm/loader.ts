@@ -14,6 +14,11 @@ import { AST_SCHEMA_HASH } from './schemaHash.js';
  */
 export interface ParserSessionHandle {
   setMaxErrors(n: number): void;
+  /** Demote a demotable error to 'warning', 'info' or 'hint'; false, changing
+   *  nothing, for any other code or severity. */
+  setSeverityOverride(code: string, severity: string): boolean;
+  /** The codes setSeverityOverride accepts: a JSON array of strings. */
+  demotableCodesJson(): string;
   setCollectDocstrings(c: boolean): void;
   getCollectDocstrings(): boolean;
   setCollectComments(c: boolean): void;

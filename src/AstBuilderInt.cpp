@@ -17,6 +17,7 @@
 #include <set>
 #include <vector>
 #include <cstdarg>
+#include "ConstraintRecovery.h"
 #include "dmgr/impl/DebugMacros.h"
 #include "pssp/impl/InternalError.h"
 #include "pssp/impl/ActivityScopes.h"
@@ -244,6 +245,7 @@ void AstBuilderInt::buildImpl(
 	parser.addErrorListener(this);
 
     parser.setProfile(m_enableProfile);
+    installConstraintRecovery(parser);
 
 	PSSParser::Compilation_unitContext *ctx = parser.compilation_unit();
     uint64_t parse_e = time_ms();
@@ -3817,24 +3819,12 @@ antlrcpp::Any AstBuilderInt::visitConstraint_declaration(PSSParser::Constraint_d
 		// wrapper desyncs ref-path resolution from symbol-tree navigation for
 		// constructs that introduce symbols (e.g. nested forall iterators).
 		if (ctx->constraint_set()->constraint_block()) {
-			std::vector<PSSParser::Constraint_body_itemContext *> items =
-				ctx->constraint_set()->constraint_block()->constraint_body_item();
-			for (std::vector<PSSParser::Constraint_body_itemContext *>::const_iterator
-				it=items.begin(); it!=items.end(); it++) {
-				(*it)->accept(this);
-			}
+			acceptConstraintBlockItems(ctx->constraint_set()->constraint_block());
 		} else {
 			ctx->constraint_set()->accept(this);
 		}
 	} else {
-		std::vector<PSSParser::Constraint_body_itemContext *> items = 
-			ctx->constraint_block()->constraint_body_item();
-        DEBUG("constraint_body: %d", items.size());
-		for (std::vector<PSSParser::Constraint_body_itemContext *>::const_iterator
-			it=items.begin();
-			it!=items.end(); it++) {
-			(*it)->accept(this);
-		}
+		acceptConstraintBlockItems(ctx->constraint_block());
 	}
 
 	m_constraint_s.pop_back();
@@ -3868,12 +3858,7 @@ antlrcpp::Any AstBuilderInt::visitGeneric_constraint_bool(PSSParser::Generic_con
     // was left unbound.
     m_constraint_s.push_back(constraint);
     if (ctx->constraint_set()->constraint_block()) {
-        std::vector<PSSParser::Constraint_body_itemContext *> items =
-            ctx->constraint_set()->constraint_block()->constraint_body_item();
-        for (std::vector<PSSParser::Constraint_body_itemContext *>::const_iterator
-            it=items.begin(); it!=items.end(); it++) {
-            (*it)->accept(this);
-        }
+        acceptConstraintBlockItems(ctx->constraint_set()->constraint_block());
     } else {
         ctx->constraint_set()->accept(this);
     }
@@ -3931,13 +3916,7 @@ antlrcpp::Any AstBuilderInt::visitConstraint_block(PSSParser::Constraint_blockCo
 	ast::IConstraintScope *scope = m_factory->mkConstraintScope();
 //	scope->setParent(m_constraint_s.back());
 	m_constraint_s.push_back(scope);
-	std::vector<PSSParser::Constraint_body_itemContext *> items = ctx->constraint_body_item();
-    DEBUG("items: %d", items.size());
-	for (std::vector<PSSParser::Constraint_body_itemContext *>::const_iterator
-		it=items.begin();
-		it!=items.end(); it++) {
-		(*it)->accept(this);
-	}
+	acceptConstraintBlockItems(ctx);
 	m_constraint_s.pop_back();
 
     DEBUG("scope: %d", scope->getConstraints().size());
@@ -4022,7 +4001,12 @@ void AstBuilderInt::acceptLocatedConstraintItem(antlr4::ParserRuleContext *ctx) 
 		}
 	}
 
-	visitChildren(ctx);
+	if (PSSParser::Unterminated_constraint_itemContext *u =
+			dynamic_cast<PSSParser::Unterminated_constraint_itemContext *>(ctx)) {
+		addExprConstraint(u->expression());
+	} else {
+		visitChildren(ctx);
+	}
 
 	if (is_stmt) {
 		ast::IScopeChild *built = (scope)
@@ -4057,16 +4041,53 @@ void AstBuilderInt::acceptLocatedConstraintItem(antlr4::ParserRuleContext *ctx) 
 
 antlrcpp::Any AstBuilderInt::visitExpression_constraint_item(PSSParser::Expression_constraint_itemContext *ctx) {
 	DEBUG_ENTER("visitExpression_constraint_item");
+	addExprConstraint(ctx->expression());
+	DEBUG_LEAVE("visitExpression_constraint_item");
+	return 0;
+}
+
+// PSS151: the last expression constraint of a block, written with no ';'
+// (`with { a; b }`). B.14 requires the ';', so it is an error -- but one a
+// host may demote (MarkerCollector::demotable), for models written for tools
+// that accept the form. It is built exactly as `b;` would be either way, so a
+// demoted marker leaves a sound AST. Located at the '}' the ';' should have
+// preceded, where the syntax error used to be reported.
+antlrcpp::Any AstBuilderInt::visitUnterminated_constraint_item(PSSParser::Unterminated_constraint_itemContext *ctx) {
+	DEBUG_ENTER("visitUnterminated_constraint_item");
+	PSSParser::Constraint_blockContext *blk =
+		dynamic_cast<PSSParser::Constraint_blockContext *>(ctx->parent);
+	reportUnterminated((blk && blk->TOK_RCBRACE()) ? blk->TOK_RCBRACE()->getSymbol() : ctx->stop);
+	acceptLocatedConstraintItem(ctx);
+	DEBUG_LEAVE("visitUnterminated_constraint_item");
+	return 0;
+}
+
+void AstBuilderInt::reportUnterminated(Token *close) {
+	if (!m_marker_l) {
+		return;
+	}
+	ast::Location loc;
+	loc.fileid = m_file_id;
+	loc.lineno = close->getLine();
+	loc.linepos = close->getCharPositionInLine() + 1;
+	loc.extent = 1;
+	Marker m(
+		"missing ';' after the last constraint, before '}'",
+		MarkerSeverityE::Error,
+		loc,
+		std::string("PSS151"));
+	m_marker_l->marker(&m);
+}
+
+void AstBuilderInt::addExprConstraint(PSSParser::ExpressionContext *expr) {
 	ast::IConstraintStmtExpr *c = m_factory->mkConstraintStmtExpr(
-		mkExpr(ctx->expression()));
+		mkExpr(expr));
 	m_constraint = c;
 	if (m_constraint_s.size() > 0) {
         c->setIndex(m_constraint_s.back()->getConstraints().size());
 		m_constraint_s.back()->getConstraints().push_back(ast::IConstraintStmtUP(c));
 	}
 	attachPendingAnnotations(c);
-	DEBUG_LEAVE("visitExpression_constraint_item");
-	return 0;
 }
 
 antlrcpp::Any AstBuilderInt::visitProcedural_compile_if(PSSParser::Procedural_compile_ifContext *ctx) {
@@ -4811,16 +4832,19 @@ void AstBuilderInt::visitConstraintSetItems(PSSParser::Constraint_setContext *ct
 	if (ctx->constraint_body_item()) {
 		ctx->constraint_body_item()->accept(this);
 	} else {
-		std::vector<PSSParser::Constraint_body_itemContext *> items =
-			ctx->constraint_block()->constraint_body_item();
-		for (std::vector<PSSParser::Constraint_body_itemContext *>::const_iterator
-			it=items.begin();
-			it!=items.end(); it++) {
-			(*it)->accept(this);
-		}
+		acceptConstraintBlockItems(ctx->constraint_block());
 	}
 
 	DEBUG_LEAVE("visitConstraintSetItems");
+}
+
+void AstBuilderInt::acceptConstraintBlockItems(PSSParser::Constraint_blockContext *ctx) {
+	for (PSSParser::Constraint_body_itemContext *it : ctx->constraint_body_item()) {
+		it->accept(this);
+	}
+	if (ctx->last) {
+		ctx->last->accept(this);
+	}
 }
 
 // B.17 Expressions

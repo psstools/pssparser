@@ -160,6 +160,9 @@ gen/
 /packages/
 /wheelhouse/
 /.venv/
+# The node handler's link to packages/node/node_modules (`ivpm update -d
+# ts-build`): how ts/ finds vitest and typescript by Node's upward search.
+/node_modules
 
 # Agent skill views: symlinks into /packages, materialized by `ivpm update`.
 # Committing them would leave dangling links in a fresh clone.

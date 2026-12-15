@@ -384,6 +384,10 @@ public:
 	virtual antlrcpp::Any visitDefault_disable_constraint(PSSParser::Default_disable_constraintContext *ctx) override;
 
 	virtual antlrcpp::Any visitExpression_constraint_item(PSSParser::Expression_constraint_itemContext *ctx) override;
+	virtual antlrcpp::Any visitUnterminated_constraint_item(PSSParser::Unterminated_constraint_itemContext *ctx) override;
+	void addExprConstraint(PSSParser::ExpressionContext *expr);
+	/** PSS151 at `close`, the '}' a ';' should have preceded. */
+	void reportUnterminated(Token *close);
 
 	virtual antlrcpp::Any visitConstraint_body_item(PSSParser::Constraint_body_itemContext *ctx) override;
 
@@ -450,6 +454,9 @@ public:
 	virtual antlrcpp::Any visitDist_directive(PSSParser::Dist_directiveContext *ctx) override;
 
 	void visitConstraintSetItems(PSSParser::Constraint_setContext *ctx);
+	/** Every item of a `{ ... }` constraint block, in order: the body items,
+	 * then the unterminated last item (PSS151) if there is one. */
+	void acceptConstraintBlockItems(PSSParser::Constraint_blockContext *ctx);
 
 	// B.17 Expressions
 

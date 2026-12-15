@@ -16,6 +16,8 @@
  * limitations under the License.
  ****************************************************************************/
 #pragma once
+#include <map>
+#include <string>
 #include "pssp/IAstBuilder.h"
 #include "pssp/IFactory.h"
 #include "pssp/IMarkerCollector.h"
@@ -31,6 +33,10 @@ public:
     virtual ~ParserSession();
 
     virtual void setMaxErrors(int32_t n) override { m_max_errors = n; }
+
+    virtual bool setSeverityOverride(const std::string &code, MarkerSeverityE sev) override;
+
+    virtual const std::vector<std::string> &demotableCodes() const override;
 
     virtual void setCollectDocstrings(bool c) override { m_collect_docstrings = c; }
 
@@ -132,6 +138,7 @@ private:
     ast::IFactory                       *m_ast_factory;
     IAstBuilder                         *m_builder = 0;
     IMarkerCollectorUP                  m_collector;
+    std::map<std::string, MarkerSeverityE> m_sev_override;
     /** How many of m_collector's markers absorbMarkers() has taken. */
     size_t                              m_absorbed = 0;
     std::vector<ast::IGlobalScope *>    m_units;

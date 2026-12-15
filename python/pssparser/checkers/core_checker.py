@@ -2473,6 +2473,40 @@ class CoreChecker(CheckerBase):
                 r"^annotation parameter '[^']*' is given more than once\b",
             ),
         ),
+        MarkerDef(
+            id="PSS151",
+            severity="error",
+            summary="Last constraint of a block has no ';' (demotable)",
+            detail=(
+                "B.14: ``expression_constraint_item ::= expression ;``.  "
+                "The last expression constraint before a block's closing "
+                "brace is written with no ``;``.  Some tools accept this, "
+                "and models written for them omit it, most often in an "
+                "inline ``with`` block.\n\n"
+                "Message: ``missing ';' after the last constraint, before "
+                "'}'``, at the ``}``.\n\n"
+                "Before::\n\n"
+                "    do A with { a == 1; b == 2 };\n\n"
+                "After::\n\n"
+                "    do A with { a == 1; b == 2; };\n\n"
+                "Unlike other errors, this one may be **demoted**: pssparser "
+                "builds the constraint exactly as if the ``;`` were there, "
+                "so the model is sound either way.  ``[severity] PSS151 = "
+                "\"warning\"`` in the configuration (or ``\"off\"``), or "
+                "``Parser.set_severity(\"PSS151\", \"warning\")`` in the "
+                "Python API, reports it at that severity and lets the model "
+                "link.\n\n"
+                "Only a plain expression constraint, and only as the last "
+                "item of a ``{ }`` block: of a constraint declaration, "
+                "``with``, ``if``/``else``, ``foreach``, ``forall`` or "
+                "``->``.  A missing ``;`` anywhere else (``with a < 5`` with "
+                "no braces, too), or after ``soft``, ``unique``, ``dist`` or "
+                "``default``, is a syntax error, which cannot be demoted."
+            ),
+            patterns=(
+                r"^missing ';' after the last constraint, before '\}'$",
+            ),
+        ),
 
         # -- PSSP: the tool's own diagnostics (lint-framework D-6) ----------
         #

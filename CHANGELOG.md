@@ -10,6 +10,24 @@ The LRM revisions this pssparser supports are listed in `README.md`, in
 `pssparser.SUPPORTED_LRM`, and on the second line of `pssparser --version`.
 Currently: **PSS 3.1** (Public Review Draft, 2026-08-28).
 
+## Unreleased
+
+### Added
+
+- PSS151, a demotable error: the last expression constraint of a `{ }` block
+  written with no `;` (`do A with { a == 1; b == 2 };`). It was a syntax error
+  (PSS028) that stopped the build; it is now reported at the `}` and the
+  constraint is built as if the `;` were there. A host that accepts models
+  written for tools allowing the form may demote it: `[severity] PSS151 =
+  "warning"` (or `"off"`) in the configuration, or
+  `Parser.set_severity("PSS151", "warning")`, and the model links.
+  `Parser.demotable_codes()` lists the codes that may be demoted (today only
+  this one); any other error still cannot be demoted. The same in TypeScript
+  (`Parser.setSeverity`, `Parser.demotableCodes`) and C
+  (`pssp_session_set_severity_override`, `pssp_session_demotable_codes_json`).
+  Only the last item of a `{ }` block may leave the `;` off; a wrong item
+  anywhere in a block is reported and recovered from as before.
+
 ## 3.8.0 — the formatter token stream and CST in TypeScript
 
 ### Added

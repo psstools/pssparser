@@ -1269,6 +1269,29 @@ LRM 7.13: an annotation's parameter list initializes the fields of the annotatio
 
 The width check applies to an integer literal, negated or not; one that fits the field as either signed or unsigned (``bit[8] m = -1``) is accepted.  A field the annotation leaves unset is LINT411, a warning.
 
+PSS151
+~~~~~~
+
+**Severity:** error
+
+Last constraint of a block has no ';' (demotable)
+
+B.14: ``expression_constraint_item ::= expression ;``.  The last expression constraint before a block's closing brace is written with no ``;``.  Some tools accept this, and models written for them omit it, most often in an inline ``with`` block.
+
+Message: ``missing ';' after the last constraint, before '}'``, at the ``}``.
+
+Before::
+
+    do A with { a == 1; b == 2 };
+
+After::
+
+    do A with { a == 1; b == 2; };
+
+Unlike other errors, this one may be **demoted**: pssparser builds the constraint exactly as if the ``;`` were there, so the model is sound either way.  ``[severity] PSS151 = "warning"`` in the configuration (or ``"off"``), or ``Parser.set_severity("PSS151", "warning")`` in the Python API, reports it at that severity and lets the model link.
+
+Only a plain expression constraint, and only as the last item of a ``{ }`` block: of a constraint declaration, ``with``, ``if``/``else``, ``foreach``, ``forall`` or ``->``.  A missing ``;`` anywhere else (``with a < 5`` with no braces, too), or after ``soft``, ``unique``, ``dist`` or ``default``, is a syntax error, which cannot be demoted.
+
 LINT: core-emitted lint
 -----------------------
 

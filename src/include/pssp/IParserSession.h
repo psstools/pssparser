@@ -123,6 +123,18 @@ public:
     /** 0 (the default) is unlimited. Applies from the next call on. */
     virtual void setMaxErrors(int32_t n) = 0;
 
+    /**
+     * Report a demotable error (demotableCodes) at a lower severity, from the
+     * next call on; see IMarkerCollector::setSeverityOverride. A demoted
+     * marker does not count as an error, so the file still builds and links.
+     * Returns false, changing nothing, for a code that is not demotable or
+     * for `Error`.
+     */
+    virtual bool setSeverityOverride(const std::string &code, MarkerSeverityE sev) = 0;
+
+    /** The codes setSeverityOverride accepts (today: PSS151). */
+    virtual const std::vector<std::string> &demotableCodes() const = 0;
+
     virtual void setCollectDocstrings(bool c) = 0;
 
     virtual bool getCollectDocstrings() const = 0;

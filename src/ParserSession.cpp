@@ -27,6 +27,7 @@
 #include "pssp/impl/InternalError.h"
 #include "Marker.h"
 #include "ParserSession.h"
+#include "MarkerCollector.h"
 
 namespace pssp {
 
@@ -46,9 +47,24 @@ ParserSession::~ParserSession() {
     delete m_builder;
 }
 
+bool ParserSession::setSeverityOverride(const std::string &code, MarkerSeverityE sev) {
+    if (!MarkerCollector::isDemotable(code) || sev == MarkerSeverityE::Error) {
+        return false;
+    }
+    m_sev_override[code] = sev;
+    return true;
+}
+
+const std::vector<std::string> &ParserSession::demotableCodes() const {
+    return MarkerCollector::demotable();
+}
+
 void ParserSession::beginCall() {
     m_collector.reset(m_factory->mkMarkerCollector());
     m_collector->setMaxErrors(m_max_errors);
+    for (const auto &o : m_sev_override) {
+        m_collector->setSeverityOverride(o.first, o.second);
+    }
     m_absorbed = 0;
     m_call_markers.clear();
 }

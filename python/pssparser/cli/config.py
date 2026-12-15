@@ -982,9 +982,15 @@ def validate_against_registry(cfg: ResolvedConfig, manager, engine=None,
 
     known_checkers = set(manager.registered)
     all_markers = manager.list_all_markers()
+    # A demotable error (PSS151) is built as if it were written correctly,
+    # so a configured severity is passed to the core before parsing
+    # (commands.py) and the build goes on: it is not a core error here.
+    from pssparser.parser import demotable_codes
+    demotable = set(demotable_codes())
     core_errors = {
         md["id"] for md in all_markers
         if md["checker"] == "core" and md["severity"] == "error"
+        and md["id"] not in demotable
     }
 
     for name in cfg.select or []:

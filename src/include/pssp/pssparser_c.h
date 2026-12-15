@@ -79,6 +79,17 @@ PSSPARSER_C_API const char *pssp_session_last_error(pssp_session *s);
 
 /** 0 (the default) is unlimited. */
 PSSPARSER_C_API void pssp_session_set_max_errors(pssp_session *s, int32_t n);
+/**
+ * Reports the demotable error `code` (pssp_session_demotable_codes_json) at
+ * `severity`, "warning", "info" or "hint", instead: it then does not count
+ * as an error, and the source parses and links. Returns 1, or 0, changing
+ * nothing, for any other code or severity.
+ */
+PSSPARSER_C_API int pssp_session_set_severity_override(
+    pssp_session *s, const char *code, const char *severity);
+/** The codes pssp_session_set_severity_override accepts: a JSON array of
+ *  strings (today ["PSS151"]). */
+PSSPARSER_C_API const char *pssp_session_demotable_codes_json(pssp_session *s);
 PSSPARSER_C_API void pssp_session_set_collect_docstrings(pssp_session *s, int c);
 PSSPARSER_C_API int pssp_session_get_collect_docstrings(pssp_session *s);
 /** Implies docstring collection. */

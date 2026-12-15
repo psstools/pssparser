@@ -25,7 +25,9 @@
 #include <exception>
 #include <memory>
 #include <string>
+#include <vector>
 #include "pssp/FactoryExt.h"
+#include "pssp/IMarker.h"
 #include "pssp/IParserSession.h"
 #include "pssp/ast/FactoryExt.h"
 #include "pssp/pssparser_c.h"
@@ -92,6 +94,32 @@ const char *pssp_session_last_error(pssp_session *s) {
 
 void pssp_session_set_max_errors(pssp_session *s, int32_t n) {
     s->session->setMaxErrors(n);
+}
+
+namespace {
+
+/** `["a", "b"]`; each string is a marker code, which needs no escaping. */
+std::string jsonStringArray(const std::vector<std::string> &v) {
+    std::string out = "[";
+    for (size_t i = 0; i < v.size(); i++) {
+        out += (i ? ", \"" : "\"") + v[i] + "\"";
+    }
+    return out + "]";
+}
+
+}
+
+int pssp_session_set_severity_override(
+        pssp_session *s, const char *code, const char *severity) {
+    pssp::MarkerSeverityE sev;
+    if (!code || !severity || !pssp::markerSeverityFromName(severity, sev)) {
+        return 0;
+    }
+    return s->session->setSeverityOverride(code, sev) ? 1 : 0;
+}
+
+const char *pssp_session_demotable_codes_json(pssp_session *s) {
+    return s->ret(jsonStringArray(s->session->demotableCodes()));
 }
 
 void pssp_session_set_collect_docstrings(pssp_session *s, int c) {

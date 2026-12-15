@@ -256,6 +256,35 @@ describe('markers', () => {
   });
 });
 
+describe('setSeverity', () => {
+  // PSS151: the last constraint of a block written with no ';'.
+  const UNTERMINATED =
+    'component pss_top {\n  action A { rand int a; constraint { a == 1 } }\n}\n';
+
+  it('reports PSS151 as an error by default', async () => {
+    const p = await parser();
+    expect(() => p.parseSources([{ name: 'u.pss', content: UNTERMINATED }])).toThrow(
+      ParseException,
+    );
+    const m = p.markers.filter((x) => x.code === 'PSS151');
+    expect(m.map((x) => [x.severity, x.line])).toEqual([['error', 2]]);
+  });
+
+  it('demotes PSS151, after which the model links', async () => {
+    const p = await parser();
+    expect(p.demotableCodes()).toEqual(['PSS151']);
+    p.setSeverity('PSS151', 'warning');
+    p.parseSources([{ name: 'u.pss', content: UNTERMINATED }]);
+    p.link();
+    expect(p.markers.map((x) => [x.code, x.severity])).toEqual([['PSS151', 'warning']]);
+  });
+
+  it('refuses a code that is not demotable', async () => {
+    const p = await parser();
+    expect(() => p.setSeverity('PSS028', 'warning')).toThrow(/not a demotable error/);
+  });
+});
+
 describe('options', () => {
   it('reports the collection flags it was built with', async () => {
     const plain = await parser();

@@ -1452,15 +1452,37 @@ generic_constraint_data_type:
     | data_type
     ;
 
+// The block first: `{ b }` followed by a ';' that belongs to the enclosing
+// statement (`x with { a < 5 };`) is also an expression constraint on the
+// aggregate literal `{ a < 5 }`, so the two tie, and the lower alternative
+// wins. The block is what it means: a literal is never a constraint, so no
+// well-formed set reads differently (PSS151).
 constraint_set:
-	constraint_body_item
-	| constraint_block
+	constraint_block
+	| constraint_body_item
 	;
 
+// `last` is a compatibility form (PSS151): some tools accept the last
+// expression constraint of a block with no ';' -- `with { a; b }`. B.14
+// requires the ';', so the builder reports an error, which a host may demote
+// to a warning; the constraint is built either way. It is a slot of its own,
+// directly before the '}', rather than an optional ';' in
+// expression_constraint_item: an item that may end at its expression lets
+// anything that starts an item follow an `expression`, and prediction
+// elsewhere (`x = foo(1 2);` in an exec body) then took that path and
+// reported the wrong error. The cost is that the item loop needs lookahead
+// through an expression to choose between an item and `last`; when neither
+// fits, ConstraintRecoveryATNSimulator predicts the item, as the loop did
+// when it was LL(1), so the error is reported and recovered inside it.
 constraint_block:
 	TOK_LCBRACE 
 		constraint_body_item* 
+		last=unterminated_constraint_item?
 	TOK_RCBRACE
+	;
+
+unterminated_constraint_item:
+	expression
 	;
 
 constraint_body_item:

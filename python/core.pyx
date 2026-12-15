@@ -1497,6 +1497,14 @@ cdef class ParserSession(object):
     def setMaxErrors(self, int32_t n):
         self._hndl.setMaxErrors(n)
 
+    def setSeverityOverride(self, str code, int sev):
+        return self._hndl.setSeverityOverride(
+            code.encode(), <decl.MarkerSeverityE>(sev))
+
+    def demotableCodes(self):
+        cdef const std_vector[cpp_string] *v = &self._hndl.demotableCodes()
+        return [v[0][i].decode() for i in range(v.size())]
+
     def setCollectDocstrings(self, bool c):
         self._hndl.setCollectDocstrings(c)
 
