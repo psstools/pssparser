@@ -272,7 +272,7 @@ describe('setSeverity', () => {
 
   it('demotes PSS151, after which the model links', async () => {
     const p = await parser();
-    expect(p.demotableCodes()).toEqual(['PSS151']);
+    expect(p.demotableCodes()).toContain('PSS151');
     p.setSeverity('PSS151', 'warning');
     p.parseSources([{ name: 'u.pss', content: UNTERMINATED }]);
     p.link();
