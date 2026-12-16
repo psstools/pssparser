@@ -24,11 +24,11 @@ Currently: **PSS 3.1** (Public Review Draft, 2026-08-28).
   `pssp_session_enable_extension`). Each use is reported, a form naming an
   unknown extension is PSSP207, and one that accepted nothing PSSP208.
   `--list-language-extensions` and `pssparser.parser.extensions()` list them.
-  Nine so far: `semicolon-optional` (PSS151), `do-while` (PSS155),
+  Ten so far: `semicolon-optional` (PSS151), `do-while` (PSS155),
   `semicolon-before-else` (PSS156), `action-function-same-name` (PSS157),
   `replicate-labels` (PSS153), `duplicate-import` (PSS158),
   `implicit-pss-top` (PSS159), `const-init-outer` (PSS160) and
-  `constraint-namespace` (PSS161). Each turns its error into a warning (a note
+  `constraint-namespace` (PSS161) and `override-fewer-params` (PSS162). Each turns its error into a warning (a note
   for `do-while`, `action-function-same-name` and `implicit-pss-top`) where it is enabled;
   without it the error names the extension.
 - PSS158, a demotable error: a function imported again, the same way as
@@ -44,6 +44,12 @@ Currently: **PSS 3.1** (Public Review Draft, 2026-08-28).
 - PSS161, a demotable error: a fixed constraint named like a field of its
   type. It was PSS003; with `constraint-namespace` the field keeps the name
   and the constraint applies, unnamed.
+- PSS162, a demotable error: an override leaving out the base's trailing
+  defaulted parameters (`read32(hndl)` overriding the 3.x
+  `read32(hndl, mem_access_desc_s mem_access_desc = {})`). It was PSS009,
+  "disagree about the number of parameters", which leaving out a parameter
+  with no default still is; with `override-fewer-params` only the parameters
+  the override declares are compared.
 - PSS153 is demotable, and `replicate-labels` accepts it: labels inside a
   `replicate` with no label array, one set per copy. A reference to such a
   label inside the body (`bind p.out_b c.in_b`) now resolves in the copy,

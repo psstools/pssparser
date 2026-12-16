@@ -315,9 +315,10 @@ export class Parser {
    * `do { } while (c);`; `PSS156`, a `;` before `else`; `PSS157`, an action
    * and a function of one name; `PSS158`, a repeated import; `PSS159`, an
    * `extend` of an undeclared `pss_top`; `PSS160`, `const N = N` hiding an
-   * outer `N`; and `PSS161`, a constraint named like a field. Each is a
+   * outer `N`; `PSS161`, a constraint named like a field; and `PSS162`, an
+   * override leaving out defaulted parameters. Each is a
    * construct pssparser builds as its language extension does (demoting PSS153
-   * or PSS157-PSS161 enables that extension), so a demoted marker does not count as an error and the
+   * or PSS157-PSS162 enables that extension), so a demoted marker does not count as an error and the
    * model parses and links. Applies to
    * every parse and link from this point on.
    *

@@ -58,6 +58,16 @@ The extensions
    file, and the extensions add to it.  Without the extension this is
    PSS159, an error, at that extension; with it, a note.
 
+``override-fewer-params``
+   A component function overriding one whose trailing parameters all have
+   defaults, and leaving them out: PSS 2.x-style
+   ``function bit[32] read32(addr_handle_t hndl)`` overriding the 3.x
+   ``read32(addr_handle_t hndl, mem_access_desc_s mem_access_desc = {})``.
+   The parameters the override declares are compared with the base's as
+   usual; a call through the base passes it only those.  Without the
+   extension this is PSS162, an error, at the override; with it, a warning.
+   Leaving out a parameter with no default is still an error.
+
 ``replicate-labels``
    Labels inside a ``replicate`` with no label array
    (``replicate (N) { p: do P; c: do C; bind p.out c.in; }``): each copy

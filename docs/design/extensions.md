@@ -139,7 +139,7 @@ alone can deliver it. Three kinds:
 | 4 | 03, 03d | label in an unlabeled `replicate` | PSS153 (demotable; no PSS002 cascade) | L | `replicate-labels` |
 | 20 | 16 | `static const X = X` meaning the outer X | PSS160 (was PSS118) | L | `const-init-outer` |
 | 15 | 15 | identical `import function` twice | PSS158 (was PSS003) | L | `duplicate-import` |
-| 18 | 21 | override omits trailing defaulted parameters | PSS009 | L | `override-fewer-params` |
+| 18 | 21 | override omits trailing defaulted parameters | PSS162 (was PSS009) | L (S in pssc) | `override-fewer-params` |
 | 19 | 19 | implicit `component pss_top` | PSS159 (was PSS002) | L | `implicit-pss-top` |
 | 7 | 14 | `import ... function` of an instance function | PSS019/PSS002 | L + S | `import-instance-function` |
 | 21 | 17 | assignment to a `foreach` iterator | PSS123 | L + S | `foreach-iterator-write` |
@@ -180,7 +180,7 @@ Notes on the harder rows:
   it. The level is built for models already in error, so standard models
   are unaffected. pssc runs feedback case 03 on bc unchanged: each copy
   binds its own producer and consumer.
-* **Item 18** is L in pssparser but S in pssc, so it waits for step 6.
+* **Item 18** is L in pssparser but S in pssc. pssparser accepts it (PSS162); pssc's part is below.
   Accepting `read32(addr_handle_t)` as an override of the 3.x
   `read32(addr_handle_t, mem_access_desc_s = {})` is a check pssparser can
   relax, but every call pssc delegates to an executor passes the base's
@@ -224,7 +224,9 @@ Status (2026-12-15):
   `test_action_function_same_name.py`, `test_replicate_labels_ext.py`,
   `test_duplicate_import_ext.py`, `test_implicit_pss_top_ext.py`,
   `test_const_init_outer_ext.py`, `test_constraint_namespace_ext.py`.
-  Item 18 (`override-fewer-params`) is not done: see the note on it.
+  Item 18: `override-fewer-params` (PSS162) done in pssparser
+  (`test_override_fewer_params_ext.py`); `checkParamListConsistency` compares
+  only the override's parameters. pssc's part: see the note on it.
   `const-init-outer` looks the name up again passing over the declaration
   (`NameLookup::skipping`) and rebinds the reference to what it finds.
   `implicit-pss-top` adds `component pss_top { }` to the AST of the first

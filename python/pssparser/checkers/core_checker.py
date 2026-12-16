@@ -2791,6 +2791,39 @@ class CoreChecker(CheckerBase):
                 r"\(18\.3\)$",
             ),
         ),
+        MarkerDef(
+            id="PSS162",
+            severity="error",
+            summary="an override leaving out defaulted parameters (demotable)",
+            detail=(
+                "LRM 20.2: an instance function that overrides one of a base "
+                "component keeps its signature, every parameter included.  "
+                "PSS 3.x added a trailing defaulted parameter to some library "
+                "functions (``mem_access_desc_s mem_access_desc = {}`` on "
+                "``executor_base_c::read32``), and models written for PSS "
+                "2.x override them with the old, shorter list.\n\n"
+                "Message: ``'core_c::read32' leaves out 1 defaulted parameter "
+                "of the 'executor_base_c::read32' it overrides (20.2)``, at "
+                "the override's name, with the base declaration as a related "
+                "location.  An override leaving out a parameter with no "
+                "default still reports that the two disagree about the "
+                "number of parameters.\n\n"
+                "Before::\n\n"
+                "    function bit[32] read32(addr_handle_t hndl) { return 0; }\n\n"
+                "After::\n\n"
+                "    function bit[32] read32(addr_handle_t hndl,\n"
+                "            mem_access_desc_s mem_access_desc = {}) { return 0; }\n\n"
+                "The extension ``override-fewer-params`` accepts it, as a "
+                "warning (:doc:`extensions`): the parameters it declares are "
+                "compared with the base's, and a call through the base passes "
+                "the override only those.  Demoting it "
+                "(``[severity] PSS162``) enables the extension in every file."
+            ),
+            patterns=(
+                r"^'[^']+' leaves out \d+ defaulted parameters? of the "
+                r"'[^']+' it overrides \(20\.2\)$",
+            ),
+        ),
 
         # -- PSSP: the tool's own diagnostics (lint-framework D-6) ----------
         #

@@ -74,10 +74,10 @@ const std::vector<std::string> &MarkerCollector::demotable() {
 	// label array; PSS157, an action and a function of one name; PSS158, a
 	// repeated import; PSS159, 'extend component pss_top' with none declared;
 	// PSS160, 'const X = X' with an outer X; PSS161, a constraint named like
-	// a field.
+	// a field; PSS162, an override leaving out defaulted parameters.
 	static const std::vector<std::string> codes = {
 		"PSS151", "PSS153", "PSS155", "PSS156", "PSS157", "PSS158", "PSS159",
-		"PSS160", "PSS161"};
+		"PSS160", "PSS161", "PSS162"};
 	return codes;
 }
 

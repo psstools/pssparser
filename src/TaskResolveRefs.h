@@ -784,7 +784,8 @@ protected:
         ast::IFunctionPrototype     *p,
         TaskCompareTypeRefs         &comp,
         const std::string           &who="",
-        bool                        p_first=false);
+        bool                        p_first=false,
+        bool                        prefix=false);
 
     /**
      * A component function that shadows one of a base component (LRM 20.2,

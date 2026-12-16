@@ -5898,12 +5898,17 @@ bool TaskResolveRefs::checkParamListConsistency(
         ast::IFunctionPrototype     *p,
         TaskCompareTypeRefs         &comp,
         const std::string           &who_in,
-        bool                        p_first) {
+        bool                        p_first,
+        bool                        prefix) {
     const std::string who = (who_in.size()) ? who_in
         : "declarations of '" + p->getName()->getId() + "'";
     ast::Location loc = p->getName()->getLocation();
 
-    if (base->getParameters().size() != p->getParameters().size()) {
+    // With `prefix`, `p` may stop short of `base` (PSS162, already reported):
+    // only the parameters it declares are compared.
+    if (prefix && p->getParameters().size() < base->getParameters().size()) {
+        // Compared below, up to p's count.
+    } else if (base->getParameters().size() != p->getParameters().size()) {
         // The counts in the order `who` names the two.
         uint32_t n_base = (uint32_t)base->getParameters().size();
         uint32_t n_p = (uint32_t)p->getParameters().size();
@@ -5918,7 +5923,7 @@ bool TaskResolveRefs::checkParamListConsistency(
         return true;
     }
 
-    for (uint32_t idx=0; idx<base->getParameters().size(); idx++) {
+    for (uint32_t idx=0; idx<p->getParameters().size(); idx++) {
         ast::IFunctionParamDecl *b = base->getParameters().at(idx).get();
         ast::IFunctionParamDecl *q = p->getParameters().at(idx).get();
 
@@ -6075,8 +6080,39 @@ void TaskResolveRefs::checkOverride(ast::ISymbolFunctionScope *i) {
 
     std::string who = "'" + der_name + "' and the '" + base_name + "' it overrides";
     TaskCompareTypeRefs cmp(m_ctxt->getFactory(), m_ctxt->root());
+
+    // An override that leaves out the base's trailing defaulted parameters,
+    // as PSS 2.x-era code overriding a 3.x library function does
+    // (`read32(hndl)` for `read32(hndl, mem_access_desc_s d = {})`): PSS162,
+    // which 'override-fewer-params' accepts. The parameters it keeps are
+    // compared as usual.
+    bool prefix = false;
+    size_t n_der = der->getParameters().size();
+    size_t n_base = base->getParameters().size();
+    if (n_der < n_base) {
+        bool all_dflt = true;
+        for (size_t idx=n_der; idx<n_base; idx++) {
+            all_dflt &= (base->getParameters().at(idx)->getDflt() != 0);
+        }
+        if (all_dflt) {
+            prefix = true;
+            std::vector<std::pair<ast::Location, std::string>> related = {
+                {base->getName()->getLocation(), "the overridden declaration"}};
+            char buf[64];
+            snprintf(buf, sizeof(buf), " leaves out %u defaulted parameter%s",
+                (uint32_t)(n_base - n_der), (n_base - n_der == 1) ? "" : "s");
+            m_ctxt->addMarker(
+                MarkerSeverityE::Error,
+                der->getName()->getLocation(),
+                "'" + der_name + "'" + buf + " of the '" + base_name
+                    + "' it overrides (20.2)",
+                related,
+                "PSS162");
+        }
+    }
+
     if (checkReturnTypeConsistency(base, der, cmp, who)
-            || checkParamListConsistency(base, der, cmp, who, true)) {
+            || checkParamListConsistency(base, der, cmp, who, true, prefix)) {
         return;
     }
 

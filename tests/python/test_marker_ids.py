@@ -422,6 +422,8 @@ REPRESENTATIVE_MESSAGES = [
     ("PSS159", "'extend component pss_top' with no 'component pss_top' declared"),
     ("PSS160", "constant 'NUM_UNITS' initializes from itself, hiding the outer one (18.2)"),
     ("PSS161", "constraint 'offset' has the name of a field in 'offsets_b' (18.3)"),
+    ("PSS162", "'core_c::read32' leaves out 1 defaulted parameter of the "
+               "'executor_base_c::read32' it overrides (20.2)"),
 ]
 
 
@@ -727,7 +729,7 @@ def test_pss31_band_is_reserved_for_31_diagnostics():
                      "PSS143", "PSS144", "PSS145", "PSS146", "PSS147",
                      "PSS148", "PSS149", "PSS150", "PSS151",
                      "PSS152", "PSS153", "PSS154", "PSS155", "PSS156",
-                     "PSS157", "PSS158", "PSS159", "PSS160", "PSS161"]
+                     "PSS157", "PSS158", "PSS159", "PSS160", "PSS161", "PSS162"]
 
 
 def test_every_active_pss_marker_is_an_error():

@@ -69,6 +69,8 @@ const std::vector<ExtDef> &LangExtensions::catalogue() {
             "a function imported twice, the same way both times"},
         {"implicit-pss-top", ExtReport::Ext, 'L', {"PSS159"},
             "'extend component pss_top' with none declared declares an empty one"},
+        {"override-fewer-params", ExtReport::Lax, 'L', {"PSS162"},
+            "an override leaving out the base's trailing defaulted parameters"},
         {"replicate-labels", ExtReport::Lax, 'L', {"PSS153"},
             "labels inside a replicate with no label array, one set per copy"},
         {"semicolon-before-else", ExtReport::Lax, 'P', {"PSS156"},
