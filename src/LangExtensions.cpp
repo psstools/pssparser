@@ -57,8 +57,20 @@ const std::vector<ExtDef> &LangExtensions::catalogue() {
     // Add an extension here only once it is implemented: naming one that is
     // not is reported as unknown, rather than accepted and doing nothing.
     static const std::vector<ExtDef> defs = {
+        {"action-function-same-name", ExtReport::Ext, 'L', {"PSS157"},
+            "an action type and a function of one name in one scope; 'X(' calls the function"},
+        {"const-init-outer", ExtReport::Lax, 'L', {"PSS160"},
+            "'const X = X' initializes from the outer constant X"},
+        {"constraint-namespace", ExtReport::Lax, 'L', {"PSS161"},
+            "a constraint named like a field of its type"},
         {"do-while", ExtReport::Ext, 'P', {"PSS155"},
             "C's 'do { } while (c);', as 'repeat { } while (c);'"},
+        {"duplicate-import", ExtReport::Lax, 'L', {"PSS158"},
+            "a function imported twice, the same way both times"},
+        {"implicit-pss-top", ExtReport::Ext, 'L', {"PSS159"},
+            "'extend component pss_top' with none declared declares an empty one"},
+        {"replicate-labels", ExtReport::Lax, 'L', {"PSS153"},
+            "labels inside a replicate with no label array, one set per copy"},
         {"semicolon-before-else", ExtReport::Lax, 'P', {"PSS156"},
             "a ';' between an 'if' body and its 'else'"},
         {"semicolon-optional", ExtReport::Lax, 'P', {"PSS151"},

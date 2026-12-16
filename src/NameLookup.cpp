@@ -626,6 +626,29 @@ ast::ISymbolTypeScope *NameLookup::seekContextType() {
     return 0;
 }
 
+ast::ISymbolFunctionScope *NameLookup::functionBeside(
+        ast::IScopeChild    *c,
+        int32_t             *idx) {
+    ast::ISymbolTypeScope *ts = NodeKind::cast<ast::ISymbolTypeScope>(c);
+    if (!ts || !NodeKind::cast<ast::IAction>(ts->getTarget()) || !ts->getUpper()) {
+        return 0;
+    }
+    // Rare (an extension admitted it), so a scan: the function has no entry
+    // in the symbol table, which holds the action.
+    const std::vector<ast::IScopeChildUP> &ch = ts->getUpper()->getChildren();
+    for (size_t i=0; i<ch.size(); i++) {
+        ast::ISymbolFunctionScope *fn =
+            NodeKind::cast<ast::ISymbolFunctionScope>(ch.at(i).get());
+        if (fn && fn->getName() == ts->getName()) {
+            if (idx) {
+                *idx = (int32_t)i;
+            }
+            return fn;
+        }
+    }
+    return 0;
+}
+
 bool NameLookup::isValueDecl(ast::IScopeChild *c) {
     NodeKind nk(c);
     return nk.as<ast::IField>() || nk.as<ast::IActionHandleField>()
@@ -849,6 +872,9 @@ bool NameLookup::searchMembers(ast::ISymbolScope *s, bool order, bool block) {
     if (m_types_only && isValueDecl(c)) {
         DEBUG("%s is a value here; a type is looked for further out",
             m_id->getId().c_str());
+        return false;
+    }
+    if (c == m_skip) {
         return false;
     }
 

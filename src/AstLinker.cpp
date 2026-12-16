@@ -152,10 +152,9 @@ void AstLinker::linkPasses(
 
     uint64_t build_symtree_s = time_ms();
     pass = "building the symbol tree";
-    symtree = TaskBuildSymbolTree(
-        m_dmgr,
-        m_ast_factory,
-        marker_l).build(scopes, own_scopes);
+    TaskBuildSymbolTree build_symtree(m_dmgr, m_ast_factory, marker_l);
+    build_symtree.setLangExtensions(m_lang_ext);
+    symtree = build_symtree.build(scopes, own_scopes);
     uint64_t build_symtree_e = time_ms();
     DEBUG("Build symtree: %lldms", (build_symtree_e-build_symtree_s));
 
@@ -172,6 +171,7 @@ void AstLinker::linkPasses(
     uint64_t apply_ext_s = time_ms();
     pass = "applying type extensions";
     TaskApplyTypeExtensions apply_ext(m_dmgr, m_factory, marker_l);
+    apply_ext.setLangExtensions(m_lang_ext);
     apply_ext.apply(symtree);
     uint64_t apply_ext_e = time_ms();
     DEBUG("Apply extensions: %lldms", (apply_ext_e-apply_ext_s));
@@ -190,6 +190,7 @@ void AstLinker::linkPasses(
     uint64_t resolve_s = time_ms();
     ResolveContext ctxt(m_factory, marker_l, symtree);
     ctxt.setLangExtensions(m_lang_ext);
+    ctxt.setRepeatImports(build_symtree.repeatImports());
 
     // Which package each extension-contributed member came from. The pass
     // above moved those members into the extended type; this is what lets

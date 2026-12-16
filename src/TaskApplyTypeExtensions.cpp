@@ -23,6 +23,8 @@
 #include "dmgr/impl/DebugMacros.h"
 #include "ResolveContext.h"
 #include "TaskApplyTypeExtensions.h"
+#include "LangExtensions.h"
+#include "NameLookup.h"
 #include "FunctionScopeUtil.h"
 #include "TaskBuildSymbolTree.h"
 #include "pssp/ast/IAction.h"
@@ -946,6 +948,45 @@ void TaskApplyTypeExtensions::addChild(
         mergeFunctionScope(orig_f, child_f);
         DEBUG_LEAVE("addChild %s to %s -- function", name.c_str(), target->getName().c_str());
         return;
+    }
+
+    // An action type and a function of one name, one in the initial
+    // definition and one in an extension, or both in extensions
+    // (extension 'action-function-same-name'). A function already beside
+    // the action takes this declaration as it would above.
+    if (child_f) {
+        if (ast::ISymbolFunctionScope *beside = NameLookup::functionBeside(orig)) {
+            mergeFunctionScope(beside, child_f);
+            DEBUG_LEAVE("addChild %s to %s -- function beside an action",
+                name.c_str(), target->getName().c_str());
+            return;
+        }
+    }
+    {
+        ast::Location at = child->getLocation();
+        if (child_f && child_f->getPrototypes().size()) {
+            at = child_f->getPrototypes().front()->getName()->getLocation();
+        } else if (ast::ISymbolTypeScope *ts = NodeKind::cast<ast::ISymbolTypeScope>(child)) {
+            ast::ITypeScope *t = NodeKind::cast<ast::ITypeScope>(ts->getTarget());
+            if (t && t->getName()) {
+                at = t->getName()->getLocation();
+            }
+        }
+        int32_t r = TaskBuildSymbolTree::actionFunctionClash(
+            m_lang_ext, m_marker_l, target, orig, child, name, at);
+        if (r == 1) {
+            int32_t id = target->getChildren().size();
+            appendChild(target, child);
+            if (!child_f) {
+                // The action takes the name; the function stays beside it.
+                target->getSymtab()[name] = id;
+            }
+        }
+        if (r >= 0) {
+            DEBUG_LEAVE("addChild %s to %s -- action and function",
+                name.c_str(), target->getName().c_str());
+            return;
+        }
     }
 
     ast::IField *orig_fld = NodeKind::cast<ast::IField>(orig);

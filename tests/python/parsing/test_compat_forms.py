@@ -212,6 +212,6 @@ def test_an_empty_statement_then_if_is_unchanged():
 
 
 def test_the_new_codes_are_demotable():
-    assert demotable_codes() == ["PSS151", "PSS155", "PSS156"]
+    assert {"PSS151", "PSS155", "PSS156"} <= set(demotable_codes())
     p = _parse(DO_WHILE, severity=("PSS155", "warning"))
     assert {(c, s) for c, s, _ in _markers(p)} == {("PSS155", "warning")}

@@ -91,6 +91,15 @@ bool ParserSession::setSeverityOverride(const std::string &code, MarkerSeverityE
         return false;
     }
     m_sev_override[code] = sev;
+    // A link-level form is built only where its extension is enabled: the
+    // linker decides by it (an action and a function of one name are both
+    // kept). Demoting the code accepts the form, so it enables the
+    // extension everywhere; a parse-level form is built either way.
+    if (const ExtDef *d = LangExtensions::accepting(code)) {
+        if (d->layer != 'P') {
+            m_ext.enable(d->name);
+        }
+    }
     return true;
 }
 

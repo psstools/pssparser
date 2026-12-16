@@ -416,6 +416,12 @@ REPRESENTATIVE_MESSAGES = [
                "replicate, or index a handle array by the replicate index"),
     ("PSS155", "'do { } while (c);' is C; PSS writes 'repeat { } while (c);'"),
     ("PSS156", "';' before 'else' ends the 'if'; delete it"),
+    ("PSS157", "function 'wait_idle' shares its name with an action in 'pss_top'"),
+    ("PSS157", "action 'poll' shares its name with a function in 'sub_c'"),
+    ("PSS158", "function 'get_seed' is imported again, the same as before; delete the repeat"),
+    ("PSS159", "'extend component pss_top' with no 'component pss_top' declared"),
+    ("PSS160", "constant 'NUM_UNITS' initializes from itself, hiding the outer one (18.2)"),
+    ("PSS161", "constraint 'offset' has the name of a field in 'offsets_b' (18.3)"),
 ]
 
 
@@ -720,7 +726,8 @@ def test_pss31_band_is_reserved_for_31_diagnostics():
                      "PSS138", "PSS139", "PSS140", "PSS141", "PSS142",
                      "PSS143", "PSS144", "PSS145", "PSS146", "PSS147",
                      "PSS148", "PSS149", "PSS150", "PSS151",
-                     "PSS152", "PSS153", "PSS154", "PSS155", "PSS156"]
+                     "PSS152", "PSS153", "PSS154", "PSS155", "PSS156",
+                     "PSS157", "PSS158", "PSS159", "PSS160", "PSS161"]
 
 
 def test_every_active_pss_marker_is_an_error():

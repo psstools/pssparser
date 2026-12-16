@@ -19,6 +19,7 @@
  *     Author: 
  */
 #pragma once
+#include <set>
 #include <unordered_set>
 #include "dmgr/IDebugMgr.h"
 #include "pssp/IMarkerListener.h"
@@ -27,6 +28,8 @@
 #include "FunctionScopeUtil.h"
 
 namespace pssp {
+
+class LangExtensions;
 
 
 class TaskBuildSymbolTree : public virtual ast::VisitorBase {
@@ -39,11 +42,48 @@ public:
 
     virtual ~TaskBuildSymbolTree();
 
+    /**
+     * The language extensions in force (LangExtensions.h), for the clashes
+     * an extension admits; null, the default, admits none.
+     */
+    TaskBuildSymbolTree &setLangExtensions(LangExtensions *e) {
+        m_lang_ext = e;
+        return *this;
+    }
+
+    /**
+     * The prototypes of `import ... function` declarations that import a
+     * function imported already. Not reported here: whether the two agree
+     * is known only once their types are resolved
+     * (TaskResolveRefs::reportRepeatImports).
+     */
+    const std::set<ast::IFunctionPrototype *> &repeatImports() const {
+        return m_repeat_imports;
+    }
+
     ast::IRootSymbolScope *build(
         const std::vector<ast::IGlobalScope *>  &roots,
         bool                                    owned);
 
     ast::ISymbolTypeScope *build(ast::ITypeScope *ts);
+
+    /**
+     * A function and an action type of one name in `scope`, `existing`
+     * declared first and `decl` (a symbol scope or a declaration) second,
+     * its name written at `at`. Reported to `ml` as PSS157; accepted, as a
+     * note, where 'action-function-same-name' is enabled at `at` (`ext`
+     * null: nowhere). 1 when accepted; 0 when refused; -1 when the two are
+     * not such a pair, which is the caller's PSS003. With no `ml` (a
+     * specialization, whose generic was reported) nothing is reported.
+     */
+    static int32_t actionFunctionClash(
+        LangExtensions          *ext,
+        IMarkerListener         *ml,
+        ast::ISymbolScope       *scope,
+        ast::IScopeChild        *existing,
+        ast::IScopeChild        *decl,
+        const std::string       &name,
+        const ast::Location     &at);
 
     virtual void visitActivityDecl(ast::IActivityDecl *i) override;
 
@@ -74,6 +114,9 @@ public:
 
     /** Build `s`'s named sub-activity, named `name`, and fill it. */
     void buildSubActivity(ast::IActivityLabeledScope *s, ast::IExprId *name);
+
+    /** The same, for a level with no name of its own (an unlabeled replicate's body). */
+    void buildSubActivity(ast::IActivityLabeledScope *s, const std::string &name);
 
     /**
      * Add to level `m` what statement `c` contributes: its label (and its own
@@ -427,10 +470,50 @@ protected:
         ast::IScopeChild    *i,
         const std::string   &name);
 
+    /**
+     * findSymbol() for a function declaration: where an action type has the
+     * name, the function declared beside it (NameLookup::functionBeside), if
+     * there is one yet; otherwise what findSymbol() finds.
+     */
+    ast::IScopeChild *findFunctionSymbol(const std::string &name);
+
+    /**
+     * `extend component pss_top` with no `component pss_top` declared in
+     * any unit: PSS159; where 'implicit-pss-top' is enabled at the
+     * extension, an empty `component pss_top` is added to the extension's
+     * unit, so the model has the root the originating tool supplies.
+     */
+    void implicitRoot(const std::vector<ast::IGlobalScope *> &units);
+
+    /**
+     * A fixed constraint and a field of one name in one scope, either
+     * declared first: PSS161; accepted, as a warning, where
+     * 'constraint-namespace' is enabled at the second declaration's name.
+     * The field keeps the name and the constraint is kept unnamed. 1 when
+     * accepted; 0 when refused (reported); -1 when not such a pair.
+     */
+    int32_t constraintFieldClash(ast::IScopeChild *existing, ast::IScopeChild *decl);
+
+    /** actionFunctionClash(), in the current scope. */
+    int32_t actionFunctionClash(
+        ast::IScopeChild        *existing,
+        ast::IScopeChild        *decl,
+        const std::string       &name,
+        const ast::Location     &at);
+
+    /**
+     * Add `c` to the current scope as a child, under `name` in the symbol
+     * table when `named`; unnamed, a function beside an action type is
+     * found only by NameLookup::functionBeside.
+     */
+    void addSymbolChild(ast::ISymbolChild *c, const std::string &name, bool named);
+
 private:
     static dmgr::IDebug                         *m_dbg;
     ast::IFactory                               *m_factory;
     IMarkerListener                             *m_marker_l;
+    LangExtensions                              *m_lang_ext = 0;
+    std::set<ast::IFunctionPrototype *>         m_repeat_imports;
     std::vector<ast::ISymbolChild *>            m_scope_s;
 
 };

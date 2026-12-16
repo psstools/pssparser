@@ -31,6 +31,8 @@
 
 namespace pssp {
 
+class LangExtensions;
+
 
 class TaskApplyTypeExtensions : public ast::VisitorBase {
 public:
@@ -40,6 +42,12 @@ public:
         IMarkerListener     *marker_l);
 
     virtual ~TaskApplyTypeExtensions();
+
+    /** The language extensions in force (LangExtensions.h); null: none. */
+    TaskApplyTypeExtensions &setLangExtensions(LangExtensions *e) {
+        m_lang_ext = e;
+        return *this;
+    }
 
     void apply(ast::IRootSymbolScope *root);
 
@@ -238,6 +246,7 @@ private:
     static dmgr::IDebug                     *m_dbg;
     IFactory                                *m_factory;
     IMarkerListener                         *m_marker_l;
+    LangExtensions                          *m_lang_ext = 0;
     ast::IRootSymbolScope                   *m_root;
     ISymbolTableIteratorUP                  m_symtab_it;
     std::map<ast::IScopeChild *, ast::ISymbolScope *> m_ext_decl_scope;

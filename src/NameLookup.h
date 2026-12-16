@@ -106,8 +106,26 @@ public:
      */
     NameLookup &typesOnly(bool t) { m_types_only = t; return *this; }
 
+    /**
+     * Pass over the declaration `c` as if it were not there, so the search
+     * goes on outward: a constant's initializer naming the constant itself
+     * finds the outer one of the name (extension 'const-init-outer').
+     */
+    NameLookup &skipping(ast::IScopeChild *c) { m_skip = c; return *this; }
+
     /** True if `c` declares a value -- not a type, enum or package. */
     static bool isValueDecl(ast::IScopeChild *c);
+
+    /**
+     * Where `c` is an action type that a function of its name was admitted
+     * beside (extension 'action-function-same-name'), that function, with
+     * its index in their scope in `idx`; null otherwise. The action keeps
+     * the name in the symbol table, so every lookup finds it; a call, `X(`,
+     * asks this for the function instead.
+     */
+    static ast::ISymbolFunctionScope *functionBeside(
+        ast::IScopeChild    *c,
+        int32_t             *idx=0);
 
     /**
      * `::id`: a member of the global package, and nothing else (18.1.3) --
@@ -482,6 +500,7 @@ private:
 
     /** See typesOnly(). */
     bool                            m_types_only = false;
+    ast::IScopeChild                *m_skip = 0;
 
     /** The walk passed over an import that does not apply at the use. */
     bool                            m_skipped_imp;

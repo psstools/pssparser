@@ -70,7 +70,14 @@ void MarkerCollector::marker(const IMarker *m) {
 const std::vector<std::string> &MarkerCollector::demotable() {
 	// The compatibility forms the grammar accepts: PSS151, the last item of
 	// a block with no ';'; PSS155, C's do-while; PSS156, ';' before 'else'.
-	static const std::vector<std::string> codes = {"PSS151", "PSS155", "PSS156"};
+	// And the link-level ones: PSS153, a label inside a replicate with no
+	// label array; PSS157, an action and a function of one name; PSS158, a
+	// repeated import; PSS159, 'extend component pss_top' with none declared;
+	// PSS160, 'const X = X' with an outer X; PSS161, a constraint named like
+	// a field.
+	static const std::vector<std::string> codes = {
+		"PSS151", "PSS153", "PSS155", "PSS156", "PSS157", "PSS158", "PSS159",
+		"PSS160", "PSS161"};
 	return codes;
 }
 

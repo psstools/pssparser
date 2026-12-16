@@ -24,10 +24,35 @@ Currently: **PSS 3.1** (Public Review Draft, 2026-08-28).
   `pssp_session_enable_extension`). Each use is reported, a form naming an
   unknown extension is PSSP207, and one that accepted nothing PSSP208.
   `--list-language-extensions` and `pssparser.parser.extensions()` list them.
-  Three so far: `semicolon-optional` (PSS151), `do-while` (PSS155) and
-  `semicolon-before-else` (PSS156). Each turns its error into a warning (a
-  note for `do-while`) where it is enabled; without it the error names the
-  extension.
+  Nine so far: `semicolon-optional` (PSS151), `do-while` (PSS155),
+  `semicolon-before-else` (PSS156), `action-function-same-name` (PSS157),
+  `replicate-labels` (PSS153), `duplicate-import` (PSS158),
+  `implicit-pss-top` (PSS159), `const-init-outer` (PSS160) and
+  `constraint-namespace` (PSS161). Each turns its error into a warning (a note
+  for `do-while`, `action-function-same-name` and `implicit-pss-top`) where it is enabled;
+  without it the error names the extension.
+- PSS158, a demotable error: a function imported again, the same way as
+  before (a package reopened in two files, each with the import). It was
+  PSS003, "is already imported", which an import that disagrees with the
+  first still is (with PSS009 for the disagreement).
+- PSS159, a demotable error: `extend component pss_top` where no
+  `component pss_top` is declared. It was "unknown type 'pss_top'" (PSS002).
+  With `implicit-pss-top`, pssparser declares the empty component.
+- PSS160, a demotable error: a constant initialized from its own name where
+  an outer constant of the name exists (`static const int N = N;`). It was
+  PSS118; with `const-init-outer` the name reads the outer constant.
+- PSS161, a demotable error: a fixed constraint named like a field of its
+  type. It was PSS003; with `constraint-namespace` the field keeps the name
+  and the constraint applies, unnamed.
+- PSS153 is demotable, and `replicate-labels` accepts it: labels inside a
+  `replicate` with no label array, one set per copy. A reference to such a
+  label inside the body (`bind p.out_b c.in_b`) now resolves in the copy,
+  so it is no longer reported as an unknown identifier as well.
+- PSS157, a demotable error: an action type and a function of one name in
+  one scope. It was PSS003, and the function was dropped, so each call of it
+  was reported too. With `action-function-same-name` both are kept: the action
+  has the name, and a call `X(...)` names the function. Demoting PSS157
+  enables the extension in every file.
 - PSS151 covers procedural code too: the last assignment, call, `return`,
   data declaration, `break`, `continue` or `yield` of a block, written with
   no `;` before the `}` (`if (c) { x = 1 }`). It was reported as PSS020 and,
@@ -45,7 +70,7 @@ Currently: **PSS 3.1** (Public Review Draft, 2026-08-28).
   "warning"` (or `"off"`) in the configuration, or
   `Parser.set_severity("PSS151", "warning")`, and the model links.
   `Parser.demotable_codes()` lists the codes that may be demoted (PSS151,
-  PSS155, PSS156); any other error still cannot be demoted. The same in TypeScript
+  PSS153, PSS155-PSS161); any other error still cannot be demoted. The same in TypeScript
   (`Parser.setSeverity`, `Parser.demotableCodes`) and C
   (`pssp_session_set_severity_override`, `pssp_session_demotable_codes_json`).
   Only the last item of a `{ }` block may leave the `;` off; a wrong item

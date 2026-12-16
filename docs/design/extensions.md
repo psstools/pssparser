@@ -134,13 +134,13 @@ alone can deliver it. Three kinds:
 | 11 | 06 | `do { } while (c);` | PSS155 (was PSS026) | P, maps to `repeat while` | `do-while` |
 | 13 | 07 | `super;` nested in a statement | PSS028 | P + S | `nested-super` |
 | 12 | 05 | `(string)` cast | PSS028 | P + S | `string-cast` |
-| 3 | 12 | action and function with one name | PSS003, PSS006 | L | `action-function-same-name` |
-| 22 | 18 | constraint named like a field | PSS003 | L | `constraint-namespace` |
-| 4 | 03, 03d | label in an unlabeled `replicate` | PSS153 | L | `replicate-labels` |
-| 20 | 16 | `static const X = X` meaning the outer X | PSS118 | L | `const-init-outer` |
-| 15 | 15 | identical `import function` twice | PSS003 | L | `duplicate-import` |
+| 3 | 12 | action and function with one name | PSS157 (was PSS003, PSS006) | L | `action-function-same-name` |
+| 22 | 18 | constraint named like a field | PSS161 (was PSS003) | L | `constraint-namespace` |
+| 4 | 03, 03d | label in an unlabeled `replicate` | PSS153 (demotable; no PSS002 cascade) | L | `replicate-labels` |
+| 20 | 16 | `static const X = X` meaning the outer X | PSS160 (was PSS118) | L | `const-init-outer` |
+| 15 | 15 | identical `import function` twice | PSS158 (was PSS003) | L | `duplicate-import` |
 | 18 | 21 | override omits trailing defaulted parameters | PSS009 | L | `override-fewer-params` |
-| 19 | 19 | implicit `component pss_top` | PSS002 | L | `implicit-pss-top` |
+| 19 | 19 | implicit `component pss_top` | PSS159 (was PSS002) | L | `implicit-pss-top` |
 | 7 | 14 | `import ... function` of an instance function | PSS019/PSS002 | L + S | `import-instance-function` |
 | 21 | 17 | assignment to a `foreach` iterator | PSS123 | L + S | `foreach-iterator-write` |
 | 2 | 11 | `packed_copy(dst, src)` | PSS002 | S (library) | `packed-copy` |
@@ -160,11 +160,35 @@ Notes on the harder rows:
   and a label's `: X` name the action type; `X(` names the function. An
   activity has no function call (only `symbol_call`), so the position is
   never ambiguous. Without the extension, LRM 18.3 requires unique names.
+  Done as: the action keeps the symbol-table entry, so every lookup finds
+  it; the function is a child of the scope with no entry, and a call
+  (`X(` or a member `c.X(`) whose lookup lands on an action asks for the
+  function beside it (`NameLookup::functionBeside`). The deciding location
+  is the second declaration, in either order, in one body or across an
+  `extend`. The clash is its own code, PSS157, so that demoting it is not
+  demoting every PSS003; demoting it enables the extension, since the
+  linker must build the model the extension's way for it to link.
 * **Item 4** is not only a diagnostic: the linker must bind the labels in
   the replicate's scope, or the "unknown identifier" cascade remains. Its
   meaning downstream (one label per copy; `bind` within the copy) matches
   the labeled form, so pssc's replicate lowering may need no change. To be
   confirmed against `ScNodeArray`.
+  Done as: the unlabeled replicate's body is always a sub-activity level
+  of its own, unnamed and reachable only from inside it, so a reference in
+  the copy resolves (by the label's position, as under `repeat`) whether
+  or not the extension is enabled; only PSS153, at each label, depends on
+  it. The level is built for models already in error, so standard models
+  are unaffected. pssc runs feedback case 03 on bc unchanged: each copy
+  binds its own producer and consumer.
+* **Item 18** is L in pssparser but S in pssc, so it waits for step 6.
+  Accepting `read32(addr_handle_t)` as an override of the 3.x
+  `read32(addr_handle_t, mem_access_desc_s = {})` is a check pssparser can
+  relax, but every call pssc delegates to an executor passes the base's
+  full argument list (`targets/executors.py`, bc's `INSTR_F_AT` calls), so
+  the override would be called with an argument it does not take. pssc
+  must drop the trailing defaulted arguments for such an override, on
+  every target, or refuse it with a location; until it does, accepting the
+  override in pssparser would give the model a meaning nothing implements.
 * **Library extensions (2, 5)** are declarations, not grammar: an
   `pssp_ext_pkg`-provided `function packed_copy(...)` and an `extend struct` of
   the claim base type, made visible only where enabled. Their semantics
@@ -186,14 +210,34 @@ Notes on the harder rows:
 
 ## 6. Plan
 
-Status: steps 1, 2 and 3 done (2026-12-15): `semicolon-optional` (PSS151,
-constraints and procedural statements), `do-while` (PSS155),
-`semicolon-before-else` (PSS156); tests in
-`tests/python/parsing/test_compat_forms.py`.
-`src/LangExtensions.*`; tests in `tests/python/parsing/test_lang_extensions.py`.
-Step 5 in part: pssc passes `--allow` through (`compile`, `parse`, `cuts`,
-`test`, `build`) and shows each use; it does not read a `[language]` table
-yet, and there is no S extension to gate.
+Status (2026-12-15):
+
+* Steps 1 and 2 done: `src/LangExtensions.*`; tests in
+  `tests/python/parsing/test_lang_extensions.py`.
+* Step 3 done: `semicolon-optional` (PSS151, constraints and procedural
+  statements), `do-while` (PSS155), `semicolon-before-else` (PSS156);
+  tests in `tests/python/parsing/test_compat_forms.py`.
+* Step 4 under way: `action-function-same-name` (PSS157),
+  `replicate-labels` (PSS153), `duplicate-import` (PSS158) and
+  `implicit-pss-top` (PSS159), `const-init-outer` (PSS160) and
+  `constraint-namespace` (PSS161) done; tests in `tests/python/linking/`:
+  `test_action_function_same_name.py`, `test_replicate_labels_ext.py`,
+  `test_duplicate_import_ext.py`, `test_implicit_pss_top_ext.py`,
+  `test_const_init_outer_ext.py`, `test_constraint_namespace_ext.py`.
+  Item 18 (`override-fewer-params`) is not done: see the note on it.
+  `const-init-outer` looks the name up again passing over the declaration
+  (`NameLookup::skipping`) and rebinds the reference to what it finds.
+  `implicit-pss-top` adds `component pss_top { }` to the AST of the first
+  extension's file, before the symbol tree is built, so every consumer
+  (pssc's IR included) reads an ordinary component.
+  Item 15 is decided after resolution: the symbol tree records a repeated
+  import and adds no second import spec; `checkDeclarationConsistency`
+  compares the declarations (quietly, when there is a repeat): when they
+  agree the repeat is PSS158, else "already imported" (PSS003) and the
+  disagreement (PSS009), as before.
+* Step 5 in part: pssc passes `--allow` through (`compile`, `parse`,
+  `cuts`, `test`, `build`) and shows each use; it does not read a
+  `[language]` table yet, and there is no S extension to gate.
 
 1. Span table: generalise `Waivers` span collection so it yields `allow`
    spans too; build it after parse; expose `isEnabled(ext, file, line, col)`

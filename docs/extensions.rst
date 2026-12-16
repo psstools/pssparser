@@ -18,10 +18,53 @@ The extensions
 
 ``pssparser --list-language-extensions`` lists them.
 
+``action-function-same-name``
+   An action type and a function of one name in one scope (a component,
+   a package, or the two halves of a component and its ``extend``).  The
+   action keeps the name: ``do X``, ``action X``, ``extend action X`` and a
+   label's ``: X`` name the action, and a call, ``X(...)`` or
+   ``comp.X(...)``, names the function.  Without the extension this is
+   PSS157, an error, at the second declaration, and the second declaration
+   is dropped; with it, a note.  Demoting PSS157 (``[severity]``) enables
+   the extension in every file.
+
+``const-init-outer``
+   A constant initialized from a name that is its own, where an outer
+   constant of that name exists (``static const int N = N;`` in a type,
+   with a global ``N``): the name is read as the outer constant.  Without
+   the extension this is PSS160, an error; with it, a warning.
+
+``constraint-namespace``
+   A fixed constraint named like a field of its type
+   (``rand bit[32] offset; constraint offset { ... }``): the field keeps the
+   name, and the constraint applies, unnamed.  Without the extension this
+   is PSS161, an error; with it, a warning.  A ``dynamic`` constraint is
+   not accepted, since it is referenced by name.
+
 ``do-while``
    C's bottom-tested loop, ``do { ... } while (c);``, built as PSS's
    ``repeat { ... } while (c);``.  Without the extension this is PSS155, an
    error; with it, a note.
+
+``duplicate-import``
+   A function imported a second time, the same way (as when a package is
+   reopened in two files and each imports it).  Without the extension this
+   is PSS158, an error, at the repeat; with it, a warning.  Two imports
+   that disagree are still PSS003, "already imported", and PSS009.
+
+``implicit-pss-top``
+   ``extend component pss_top`` where no ``component pss_top`` is declared:
+   pssparser declares an empty one, at the end of the first extension's
+   file, and the extensions add to it.  Without the extension this is
+   PSS159, an error, at that extension; with it, a note.
+
+``replicate-labels``
+   Labels inside a ``replicate`` with no label array
+   (``replicate (N) { p: do P; c: do C; bind p.out c.in; }``): each copy
+   has its own, and a reference inside the body names the copy's, as it
+   would under ``replicate (N) R[]: { ... }``.  Outside the body they are
+   not visible.  Without the extension this is PSS153, an error, at each
+   label; with it, a warning.
 
 ``semicolon-before-else``
    A ``;`` between an ``if`` body and its ``else`` (``} ; else``), in

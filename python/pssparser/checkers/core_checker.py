@@ -2541,7 +2541,7 @@ class CoreChecker(CheckerBase):
         MarkerDef(
             id="PSS153",
             severity="error",
-            summary="Label under a replicate with no label array",
+            summary="Label under a replicate with no label array (demotable)",
             detail=(
                 "11.5.1.1 f: \"Labels may be used to name sub-activities "
                 "inside the scope of a replicate statement only if the "
@@ -2551,7 +2551,15 @@ class CoreChecker(CheckerBase):
                 "reach a copy's label as ``R[k].p``.\n\n"
                 "Message: ``label 'p' inside a replicate needs an iteration "
                 "label on the replicate (replicate (N) R[]: ...): each copy "
-                "would declare 'p' (LRM 11.5.1.1 f, 11.8.2)``"
+                "would declare 'p' (LRM 11.5.1.1 f, 11.8.2)``\n\n"
+                "Some tools accept the labels, one set per copy, and models "
+                "written for them reference a label within the body "
+                "(``bind p.out c.in``).  pssparser resolves such a reference "
+                "in the copy either way, as it would under a label array, so "
+                "the error is reported once per label and not again at each "
+                "use.  It may be **demoted** (``[severity] PSS153``), and "
+                "the extension ``replicate-labels`` accepts it, as a warning "
+                "(:doc:`extensions`)."
             ),
             patterns=(
                 r"^label '[^']*' inside a replicate needs an iteration label "
@@ -2630,6 +2638,157 @@ class CoreChecker(CheckerBase):
             ),
             patterns=(
                 r"^';' before 'else' ends the 'if'; delete it$",
+            ),
+        ),
+        MarkerDef(
+            id="PSS157",
+            severity="error",
+            summary="an action type and a function share a name (demotable)",
+            detail=(
+                "LRM 18.3: a name is declared once in a scope, and an action "
+                "type and a function share the scope's one namespace.  Some "
+                "tools keep them apart, taking ``do X``, ``action X``, "
+                "``extend action X`` and a label's ``: X`` as the action and "
+                "``X(...)`` as the function, and models written for them "
+                "declare both.\n\n"
+                "Message: ``function 'X' shares its name with an action in "
+                "'C'`` (or ``action 'X' shares its name with a function``), "
+                "at the second declaration's name, with the first as a "
+                "related location.\n\n"
+                "Before::\n\n"
+                "    action wait_idle { ... }\n"
+                "    function void wait_idle(int unit = 0) { ... }\n\n"
+                "After::\n\n"
+                "    action wait_idle { ... }\n"
+                "    function void wait_idle_fn(int unit = 0) { ... }\n\n"
+                "The extension ``action-function-same-name`` accepts it, as "
+                "a note (:doc:`extensions`): the action keeps the name, and "
+                "a call ``X(...)`` (or ``comp.X(...)``) names the function.  "
+                "Demoting it (``[severity] PSS157``) enables the extension "
+                "in every file.  Without it, the second declaration is "
+                "dropped, so a call of the function is reported as well."
+            ),
+            patterns=(
+                r"^(function|action) '[^']+' shares its name with "
+                r"(an action|a function)( in '[^']+')?$",
+            ),
+        ),
+        MarkerDef(
+            id="PSS158",
+            severity="error",
+            summary="a function imported again, the same way (demotable)",
+            detail=(
+                "LRM 20.2, 20.4: a function has at most one implementation, "
+                "and an ``import`` is one.  A second ``import`` of the same "
+                "function is a second implementation, even when it repeats "
+                "the first word for word, as it does when a package is "
+                "reopened in two files and each declares the import.\n\n"
+                "Message: ``function 'f' is imported again, the same as "
+                "before; delete the repeat``, at the second import, with "
+                "the first declaration as a related location.  Reported "
+                "only when the two declarations agree (return type, "
+                "parameter types, directions and defaults, platform); one "
+                "that disagrees is PSS003, \"already imported\".\n\n"
+                "Before::\n\n"
+                "    package host_if_pkg {\n"
+                "        import solve static function int get_seed(string name);\n"
+                "    }\n"
+                "    package host_if_pkg {   // another file\n"
+                "        import solve static function int get_seed(string name);\n"
+                "    }\n\n"
+                "After: one of the two imports.\n\n"
+                "The repeat adds nothing, so it may be **demoted** "
+                "(``[severity] PSS158``), and the extension "
+                "``duplicate-import`` accepts it, as a warning "
+                "(:doc:`extensions`)."
+            ),
+            patterns=(
+                r"^function '[^']+' is imported again, the same as before; "
+                r"delete the repeat$",
+            ),
+        ),
+        MarkerDef(
+            id="PSS159",
+            severity="error",
+            summary="extend component pss_top with no pss_top declared (demotable)",
+            detail=(
+                "LRM 17.2: an ``extend`` adds to a type declared elsewhere.  "
+                "Some tools supply an empty root component named ``pss_top`` "
+                "when the model declares none, and models written for them "
+                "only ever extend it.\n\n"
+                "Message: ``'extend component pss_top' with no 'component "
+                "pss_top' declared``, at the first such extension.\n\n"
+                "Before::\n\n"
+                "    extend component pss_top { worker_c w; }\n\n"
+                "After::\n\n"
+                "    component pss_top { }\n"
+                "    extend component pss_top { worker_c w; }\n\n"
+                "The extension ``implicit-pss-top`` accepts it, as a note "
+                "(:doc:`extensions`), by declaring the empty component in the "
+                "extension's file.  Demoting it (``[severity] PSS159``) "
+                "enables the extension in every file."
+            ),
+            patterns=(
+                r"^'extend component pss_top' with no 'component pss_top' "
+                r"declared$",
+            ),
+        ),
+        MarkerDef(
+            id="PSS160",
+            severity="error",
+            summary="a constant initialized from itself, hiding an outer one (demotable)",
+            detail=(
+                "LRM 18.2: a constant is in scope in its own initializer, so "
+                "``static const int N = N;`` in a type reads the constant "
+                "being declared, not the outer ``N`` it hides.  Some tools "
+                "read the outer one, and models written for them use the "
+                "form to copy a global constant into a type.\n\n"
+                "Message: ``constant 'N' initializes from itself, hiding the "
+                "outer one (18.2)``, at the use, with the "
+                "outer constant as a related location.  Without an outer "
+                "constant of the name, the self-reference is PSS118.\n\n"
+                "Before::\n\n"
+                "    const int NUM_UNITS = 4;\n"
+                "    struct cfg_s { static const int NUM_UNITS = NUM_UNITS; }\n\n"
+                "After::\n\n"
+                "    struct cfg_s { static const int NUM_UNITS = ::NUM_UNITS; }\n\n"
+                "The extension ``const-init-outer`` accepts it, as a warning "
+                "(:doc:`extensions`), and binds the name to the outer "
+                "constant.  Demoting it (``[severity] PSS160``) enables the "
+                "extension in every file."
+            ),
+            patterns=(
+                r"^constant '[^']+' initializes from itself, hiding the outer "
+                r"one \(18\.2\)$",
+            ),
+        ),
+        MarkerDef(
+            id="PSS161",
+            severity="error",
+            summary="a constraint named like a field (demotable)",
+            detail=(
+                "LRM 18.3: a named constraint is a member of its type, and "
+                "member names are unique, so a constraint and a field of one "
+                "name are two declarations of it.  Some tools keep "
+                "constraint names apart, and models written for them name a "
+                "constraint after the field it constrains.\n\n"
+                "Message: ``constraint 'offset' has the name of a field in "
+                "'offsets_b' (18.3)``, at the second declaration's name.\n\n"
+                "Before::\n\n"
+                "    rand bit[32] offset[2];\n"
+                "    constraint offset { offset[0] == 0x100; }\n\n"
+                "After::\n\n"
+                "    rand bit[32] offset[2];\n"
+                "    constraint offset_c { offset[0] == 0x100; }\n\n"
+                "The extension ``constraint-namespace`` accepts it, as a "
+                "warning (:doc:`extensions`): the field keeps the name and "
+                "the constraint applies, unnamed.  A ``dynamic`` constraint "
+                "is not accepted: it is referenced by name.  Demoting it "
+                "(``[severity] PSS161``) enables the extension in every file."
+            ),
+            patterns=(
+                r"^constraint '[^']+' has the name of a field( in '[^']+')? "
+                r"\(18\.3\)$",
             ),
         ),
 

@@ -145,9 +145,14 @@ class Parser(object):
 
         Only the codes :meth:`demotable_codes` lists may be demoted -- today
         ``PSS151``, a block's last constraint or statement written with no
-        ``;``; ``PSS155``, C's ``do { } while (c);``; and ``PSS156``, a ``;``
-        before ``else``. Each is
-        a construct pssparser builds as if it were written correctly, so a
+        ``;``; ``PSS153``, a label inside a ``replicate`` with no label
+        array; ``PSS155``, C's ``do { } while (c);``; ``PSS156``, a ``;``
+        before ``else``; ``PSS157``, an action and a function of one name;
+        ``PSS158``, a repeated import; ``PSS159``, an ``extend`` of an
+        undeclared ``pss_top``; ``PSS160``, ``const N = N`` hiding an outer
+        ``N``; and ``PSS161``, a constraint named like a field. Each is a
+        construct pssparser builds as its language extension does (demoting
+        PSS153 or PSS157-PSS161 enables that extension), so a
         demoted marker does not count as an error and the model parses and
         links. ``severity`` is ``"warning"``, ``"info"`` or ``"hint"``.
         Applies to every parse and link from this point on.

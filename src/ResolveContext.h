@@ -158,6 +158,19 @@ public:
      * lexically declared it. Populated by that pass; read by TaskResolveRefs
      * to know when to push an extension context.
      */
+    /**
+     * The prototypes of imports that repeat an earlier import of their
+     * function (TaskBuildSymbolTree::repeatImports), reported once the
+     * declarations are compared (TaskResolveRefs::reportRepeatImports).
+     */
+    void setRepeatImports(const std::set<ast::IFunctionPrototype *> &s) {
+        m_repeat_imports = s;
+    }
+
+    bool isRepeatImport(ast::IFunctionPrototype *p) const {
+        return m_repeat_imports.count(p) != 0;
+    }
+
     void setExtensionDeclScopes(
         const std::map<ast::IScopeChild *, ast::ISymbolScope *> &m) {
         m_ext_decl_scope = m;
@@ -548,6 +561,7 @@ private:
     std::vector<ast::ISymbolScope *>                m_inline_ctxt_s;
     std::vector<ast::ISymbolScope *>                m_ext_ctxt_s;
     std::map<ast::IScopeChild *, ast::ISymbolScope *> m_ext_decl_scope;
+    std::set<ast::IFunctionPrototype *>             m_repeat_imports;
     InstanceExtensionMap                            m_inst_exts;
     LangExtensions                                  *m_lang_ext = 0;
     std::set<ast::IExtendType *>                    m_inst_applied;

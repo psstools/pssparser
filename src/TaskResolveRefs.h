@@ -729,7 +729,25 @@ protected:
      * What is deliberately *not* compared is as much of the design as what is;
      * see the two helpers below and §41 of the fix plan.
      */
-    void checkDeclarationConsistency(ast::ISymbolFunctionScope *i);
+    bool checkDeclarationConsistency(ast::ISymbolFunctionScope *i);
+
+    /**
+     * `static const int X = X;` where an outer constant `X` exists: PSS160,
+     * which 'const-init-outer' accepts by binding `use` (its `path`) to the
+     * outer constant. False, reporting nothing, when there is no outer one.
+     */
+    bool initFromOuter(
+        ast::IField             *i,
+        ast::IExprId            *use,
+        ast::ISymbolRefPath     *path);
+
+    /**
+     * checkDeclarationConsistency(), then each import of `i` that repeats
+     * an earlier one (ResolveContext::isRepeatImport): PSS158, which
+     * 'duplicate-import' accepts, when the declarations agree; "already
+     * imported" (PSS003), then the disagreement, when they do not.
+     */
+    void reportRepeatImports(ast::ISymbolFunctionScope *i);
 
     /**
      * The return-type half of checkDeclarationConsistency(). True if it
