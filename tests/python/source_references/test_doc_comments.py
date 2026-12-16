@@ -763,6 +763,9 @@ def test_standard_library_sources_are_locatable():
         # pssparser's source-waiver package (docs/waivers.rst); not part of
         # the PSS core library, but shipped and compiled in with it.
         "lint_pkg.pss",
+        # pssparser's language-extension package (docs/extensions.rst);
+        # shipped and compiled in the same way.
+        "pssp_ext_pkg.pss",
         "std_pkg.pss",
         "sync_pkg.pss",
     ]

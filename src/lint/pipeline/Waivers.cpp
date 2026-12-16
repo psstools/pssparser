@@ -96,8 +96,8 @@ std::vector<std::string> splitIds(const std::string &text) {
     return out;
 }
 
-// ^//\s*pssparser\s+waive\b(.*)$: true with `body` set on a match.
-bool matchPragma(const std::string &text, std::string &body) {
+// ^//\s*pssparser\s+<keyword>\b(.*)$: true with `body` set on a match.
+bool matchPragma(const std::string &text, const std::string &keyword, std::string &body) {
     std::string t = text;
     while (!t.empty() && (t.back() == '\r' || t.back() == '\n')) {
         t.pop_back();
@@ -117,10 +117,10 @@ bool matchPragma(const std::string &text, std::string &body) {
     while (i < t.size() && space(static_cast<unsigned char>(t[i]))) {
         i++;
     }
-    if (i == ws || t.compare(i, 5, "waive") != 0) {
+    if (i == ws || t.compare(i, keyword.size(), keyword) != 0) {
         return false;
     }
-    i += 5;
+    i += keyword.size();
     if (i < t.size() && word(static_cast<unsigned char>(t[i]))) {
         return false;
     }
@@ -133,12 +133,12 @@ bool trivia(const FmtToken &t) {
         || t.channel == FmtTokenChannel_MlComment || t.channel == FmtTokenChannel_Bom;
 }
 
-bool isWaiveAnnotation(const ast::IAnnotation *ann) {
+bool isAnnotation(const ast::IAnnotation *ann, const char *pkg, const char *name) {
     const ast::ITypeIdentifier *t = ann->getType();
     if (!t || t->getElems().size() != 2) {
         return false;
     }
-    const char *const want[] = {"lint_pkg", "waive"};
+    const char *const want[] = {pkg, name};
     for (size_t i = 0; i < 2; i++) {
         const ast::ITypeIdentifierElem *e = t->getElems()[i].get();
         if (!e || !e->getId() || e->getId()->getId() != want[i]) {
@@ -265,7 +265,7 @@ bool Waiver::fromJson(const yaml::Node &n, Waiver &out) {
 }
 
 void collectPragmas(const std::string &path, const std::string &text,
-        std::vector<Waiver> &out) {
+        std::vector<Waiver> &out, const std::string &keyword) {
     if (text.find("pssparser") == std::string::npos) {
         return;
     }
@@ -281,7 +281,7 @@ void collectPragmas(const std::string &path, const std::string &text,
             continue;
         }
         std::string body;
-        if (tok.channel != FmtTokenChannel_SlComment || !matchPragma(tok.text, body)) {
+        if (tok.channel != FmtTokenChannel_SlComment || !matchPragma(tok.text, keyword, body)) {
             continue;
         }
         Waiver w;
@@ -313,7 +313,10 @@ void collectPragmas(const std::string &path, const std::string &text,
 }
 
 void collectAnnotations(ast::IScopeChild *root, const std::string &path,
-        std::vector<Waiver> &out) {
+        std::vector<Waiver> &out, const char *pkg, const char *name) {
+    auto isWaiveAnnotation = [&](const ast::IAnnotation *a) {
+        return isAnnotation(a, pkg, name);
+    };
     namespace rf = ast::reflect;
     std::set<LineCol> seen;
     std::vector<rf::Node> stack{rf::classify(root)}, kids;

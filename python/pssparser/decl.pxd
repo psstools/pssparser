@@ -386,6 +386,11 @@ cdef extern from "pssp/IParserSession.h" namespace "pssp":
 
     cdef cppclass IParserSession:
         void setMaxErrors(int32_t n)
+        bool setSeverityOverride(const cpp_string &code, MarkerSeverityE sev)
+        const cpp_vector[cpp_string] &demotableCodes() const
+        bool enableExtension(const cpp_string &name, const cpp_string &file)
+        cpp_string extensionsJson() const
+        bool pathGlobMatches(const cpp_string &pattern, const cpp_string &relPath) const
         void setCollectDocstrings(bool c)
         bool getCollectDocstrings() const
         void setCollectComments(bool c)

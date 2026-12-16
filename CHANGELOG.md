@@ -10,6 +10,105 @@ The LRM revisions this pssparser supports are listed in `README.md`, in
 `pssparser.SUPPORTED_LRM`, and on the second line of `pssparser --version`.
 Currently: **PSS 3.1** (Public Review Draft, 2026-08-28).
 
+## Unreleased
+
+### Added
+
+- Language extensions (`docs/extensions.rst`): non-standard PSS accepted where
+  a model enables it, for models written for other tools. In the source,
+  `@pssp_ext_pkg::allow {.id = "NAME"}` (the element that follows, or,
+  standalone, the rest of the scope) or `// pssparser allow NAME`, with a
+  waiver's spans; for a project, `[language] extensions = [...]` and
+  `[[language.overrides]]` in `.pssparser.toml`, `--allow NAME`,
+  `Parser.enable_extension()` (TypeScript `enableExtension()`, C
+  `pssp_session_enable_extension`). Each use is reported, a form naming an
+  unknown extension is PSSP207, and one that accepted nothing PSSP208.
+  `--list-language-extensions` and `pssparser.parser.extensions()` list them.
+  Ten so far: `semicolon-optional` (PSS151), `do-while` (PSS155),
+  `semicolon-before-else` (PSS156), `action-function-same-name` (PSS157),
+  `replicate-labels` (PSS153), `duplicate-import` (PSS158),
+  `implicit-pss-top` (PSS159), `const-init-outer` (PSS160) and
+  `constraint-namespace` (PSS161) and `override-fewer-params` (PSS162). Each turns its error into a warning (a note
+  for `do-while`, `action-function-same-name` and `implicit-pss-top`) where it is enabled;
+  without it the error names the extension.
+- PSS158, a demotable error: a function imported again, the same way as
+  before (a package reopened in two files, each with the import). It was
+  PSS003, "is already imported", which an import that disagrees with the
+  first still is (with PSS009 for the disagreement).
+- PSS159, a demotable error: `extend component pss_top` where no
+  `component pss_top` is declared. It was "unknown type 'pss_top'" (PSS002).
+  With `implicit-pss-top`, pssparser declares the empty component.
+- PSS160, a demotable error: a constant initialized from its own name where
+  an outer constant of the name exists (`static const int N = N;`). It was
+  PSS118; with `const-init-outer` the name reads the outer constant.
+- PSS161, a demotable error: a fixed constraint named like a field of its
+  type. It was PSS003; with `constraint-namespace` the field keeps the name
+  and the constraint applies, unnamed.
+- PSS162, a demotable error: an override leaving out the base's trailing
+  defaulted parameters (`read32(hndl)` overriding the 3.x
+  `read32(hndl, mem_access_desc_s mem_access_desc = {})`). It was PSS009,
+  "disagree about the number of parameters", which leaving out a parameter
+  with no default still is; with `override-fewer-params` only the parameters
+  the override declares are compared.
+- PSS153 is demotable, and `replicate-labels` accepts it: labels inside a
+  `replicate` with no label array, one set per copy. A reference to such a
+  label inside the body (`bind p.out_b c.in_b`) now resolves in the copy,
+  so it is no longer reported as an unknown identifier as well.
+- PSS157, a demotable error: an action type and a function of one name in
+  one scope. It was PSS003, and the function was dropped, so each call of it
+  was reported too. With `action-function-same-name` both are kept: the action
+  has the name, and a call `X(...)` names the function. Demoting PSS157
+  enables the extension in every file.
+- PSS151 covers procedural code too: the last assignment, call, `return`,
+  data declaration, `break`, `continue` or `yield` of a block, written with
+  no `;` before the `}` (`if (c) { x = 1 }`). It was reported as PSS020 and,
+  inside an `if`, set off a cascade (the `else` became an error).
+- PSS155, a demotable error: C's `do { ... } while (c);`, built as
+  `repeat { ... } while (c);`. It was a syntax error at `do`.
+- PSS156, a demotable error: a `;` between an `if` body and its `else`, in
+  procedural code and in constraints (`} ; else`). The `else` is attached to
+  the `if`; it was a syntax error at the `else`.
+- PSS151, a demotable error: the last expression constraint of a `{ }` block
+  written with no `;` (`do A with { a == 1; b == 2 };`). It was a syntax error
+  (PSS028) that stopped the build; it is now reported at the `}` and the
+  constraint is built as if the `;` were there. A host that accepts models
+  written for tools allowing the form may demote it: `[severity] PSS151 =
+  "warning"` (or `"off"`) in the configuration, or
+  `Parser.set_severity("PSS151", "warning")`, and the model links.
+  `Parser.demotable_codes()` lists the codes that may be demoted (PSS151,
+  PSS153, PSS155-PSS161); any other error still cannot be demoted. The same in TypeScript
+  (`Parser.setSeverity`, `Parser.demotableCodes`) and C
+  (`pssp_session_set_severity_override`, `pssp_session_demotable_codes_json`).
+  Only the last item of a `{ }` block may leave the `;` off; a wrong item
+  anywhere in a block is reported and recovered from as before.
+
+### Fixed
+
+- Declaration order: an `extend component` of a component declared before a
+  package of struct types reached through those types' fields before the
+  fields' types were bound. A loop iterator over such a field's list took no
+  type (`foreach (it : c.items[i]) { it.val }` was "not a composite scope"),
+  and a bare enum item compared with such a field was reported as used where
+  no enumeration type is expected (PSS130). Both now wait for the types, as a
+  path through such a field already did; a wrong member or item is still
+  reported.
+- `compile if`: `&&` and `||` are lazy, so `compile has(X) && X == 1` no
+  longer reports `X` as not evaluable when it is not declared. An enum item
+  may be written unqualified on the right of `==`/`!=` with an enum-typed
+  left side (7.5.1 i, 8.4.3), and in an enum constant's initializer:
+  `compile if (CUR_MODE == MODE_OFF)` folds.
+- `extend component` of a component declared in a package: `comp` in an
+  action the extension adds was typed by a path that skipped the package, so
+  `this.comp.eng0` was "no member", or left unbound (PSS042).
+- A type position names a type (18.3): `producer_a : do producer_a;`, or a
+  field `producer_a producer_a;`, no longer takes the label or field as its
+  own type, which made `producer_a.out_b` "not a composite scope".
+- PSS009: an override's parameter counts were printed base first, the
+  reverse of the order the message names the two functions.
+- The replicate rules of 11.5.1.1 carry codes: PSS152 (a count that is not a
+  non-negative integer), PSS153 (a label under a replicate with no label
+  array) and PSS154 (a handle declared outside the replicate).
+
 ## 3.8.0 — the formatter token stream and CST in TypeScript
 
 ### Added

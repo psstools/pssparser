@@ -403,6 +403,27 @@ REPRESENTATIVE_MESSAGES = [
     ("PSS150", "annotation parameter 'm' is 256, which does not fit in bit[8]"),
     ("PSS150", "annotation parameter 'm' is -129, which does not fit in bit[8]"),
     ("PSS150", "annotation parameter 'name' is given more than once"),
+    ("PSS151", "missing ';' after the last constraint, before '}'"),
+    ("PSS151", "missing ';' after the last statement, before '}'"),
+    ("PSS152", "replicate count must be an integer expression (int or bit) "
+               "(LRM 11.5.1.1 a); this one is e_t"),
+    ("PSS152", "replicate count is -2; it must not be negative (LRM 11.5.1.1 a)"),
+    ("PSS153", "label 'p' inside a replicate needs an iteration label on the "
+               "replicate (replicate (N) R[]: ...): each copy would declare 'p' "
+               "(LRM 11.5.1.1 f, 11.8.2)"),
+    ("PSS154", "handle 'p0' is declared outside this replicate and would be "
+               "traversed once per copy (LRM 11.5.1.1 g); declare it inside the "
+               "replicate, or index a handle array by the replicate index"),
+    ("PSS155", "'do { } while (c);' is C; PSS writes 'repeat { } while (c);'"),
+    ("PSS156", "';' before 'else' ends the 'if'; delete it"),
+    ("PSS157", "function 'wait_idle' shares its name with an action in 'pss_top'"),
+    ("PSS157", "action 'poll' shares its name with a function in 'sub_c'"),
+    ("PSS158", "function 'get_seed' is imported again, the same as before; delete the repeat"),
+    ("PSS159", "'extend component pss_top' with no 'component pss_top' declared"),
+    ("PSS160", "constant 'NUM_UNITS' initializes from itself, hiding the outer one (18.2)"),
+    ("PSS161", "constraint 'offset' has the name of a field in 'offsets_b' (18.3)"),
+    ("PSS162", "'core_c::read32' leaves out 1 defaulted parameter of the "
+               "'executor_base_c::read32' it overrides (20.2)"),
 ]
 
 
@@ -706,7 +727,9 @@ def test_pss31_band_is_reserved_for_31_diagnostics():
                      "PSS133", "PSS134", "PSS135", "PSS136", "PSS137",
                      "PSS138", "PSS139", "PSS140", "PSS141", "PSS142",
                      "PSS143", "PSS144", "PSS145", "PSS146", "PSS147",
-                     "PSS148", "PSS149", "PSS150"]
+                     "PSS148", "PSS149", "PSS150", "PSS151",
+                     "PSS152", "PSS153", "PSS154", "PSS155", "PSS156",
+                     "PSS157", "PSS158", "PSS159", "PSS160", "PSS161", "PSS162"]
 
 
 def test_every_active_pss_marker_is_an_error():

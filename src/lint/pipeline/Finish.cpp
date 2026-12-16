@@ -18,6 +18,7 @@
 #include <map>
 #include "Finish.h"
 #include "../catalog/Catalog.h"
+#include "../../MarkerCollector.h"
 
 namespace pssp {
 namespace lint {
@@ -96,7 +97,10 @@ FinishResult finish(const Catalogue &cat, Selection &sel, const Selection::Warni
             return false;
         }
         const MarkerMeta *m = cat.byId(code);
-        if (m && m->isCoreError() && it->second.first != "error") {
+        // A demotable error (PSS151) was demoted, or not, by the core before
+        // it was counted (ParserSession::setSeverityOverride); `off` drops it.
+        if (m && m->isCoreError() && it->second.first != "error"
+                && !MarkerCollector::isDemotable(code)) {
             if (refused.insert(code).second) {
                 res.problems.push_back("severity: '" + code + "' is a core error; its"
                     " severity stays 'error'");

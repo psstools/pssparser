@@ -125,6 +125,32 @@ public:
     }
 
     void setMaxErrors(int32_t n) { m_session->setMaxErrors(n); }
+    /* IParserSession::setSeverityOverride, the severity by name: "warning",
+     * "info" or "hint". False, changing nothing, for anything else. */
+    bool setSeverityOverride(const std::string &code, const std::string &severity) {
+        pssp::MarkerSeverityE sev;
+        return pssp::markerSeverityFromName(severity, sev)
+            && m_session->setSeverityOverride(code, sev);
+    }
+    /* IParserSession::demotableCodes, as a JSON array of strings. */
+    std::string demotableCodesJson() const {
+        std::string out = "[";
+        const std::vector<std::string> &v = m_session->demotableCodes();
+        for (size_t i = 0; i < v.size(); i++) {
+            out += (i ? ", \"" : "\"") + v[i] + "\"";
+        }
+        return out + "]";
+    }
+    /* IParserSession::enableExtension; "" is every source. */
+    bool enableExtension(const std::string &name, const std::string &file) {
+        return m_session->enableExtension(name, file);
+    }
+    /* IParserSession::extensionsJson. */
+    std::string extensionsJson() const { return m_session->extensionsJson(); }
+    /* IParserSession::pathGlobMatches. */
+    bool pathGlobMatches(const std::string &pattern, const std::string &relPath) const {
+        return m_session->pathGlobMatches(pattern, relPath);
+    }
     void setCollectDocstrings(bool c) { m_session->setCollectDocstrings(c); }
     bool getCollectDocstrings() const { return m_session->getCollectDocstrings(); }
     void setCollectComments(bool c) { m_session->setCollectComments(c); }
@@ -645,6 +671,11 @@ EMSCRIPTEN_BINDINGS(pssparser) {
     emscripten::class_<ParserSession>("ParserSession")
         .constructor<>()
         .function("setMaxErrors", &ParserSession::setMaxErrors)
+        .function("setSeverityOverride", &ParserSession::setSeverityOverride)
+        .function("demotableCodesJson", &ParserSession::demotableCodesJson)
+        .function("enableExtension", &ParserSession::enableExtension)
+        .function("extensionsJson", &ParserSession::extensionsJson)
+        .function("pathGlobMatches", &ParserSession::pathGlobMatches)
         .function("setCollectDocstrings", &ParserSession::setCollectDocstrings)
         .function("getCollectDocstrings", &ParserSession::getCollectDocstrings)
         .function("setCollectComments", &ParserSession::setCollectComments)

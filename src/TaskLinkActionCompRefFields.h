@@ -72,6 +72,15 @@ private:
      */
     void linkPrev(ast::ISymbolTypeScope *ts);
 
+    /**
+     * Push each scope along the absolute `path`, root first. Returns how
+     * many were pushed: all of them, or 0 when the path does not lead
+     * through scopes to its end.
+     */
+    int32_t pushAbsPath(const ast::ISymbolRefPath *path);
+
+    void popScopes(int32_t n);
+
 private:
     static dmgr::IDebug             *m_dbg;
     IFactory                        *m_factory;

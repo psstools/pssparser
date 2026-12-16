@@ -185,7 +185,8 @@ package:
   #* Nothing of its own -- `deps: []` is the whole point. It is `default-dev`
   #* (astbuilder, ANTLR, the Python venv) plus `wasm-build` (the Emscripten
   #* toolchain), which together are exactly the set wasm/CMakeLists.txt reaches
-  #* for. Composed by `uses:` rather than by repeating the emsdk entry, so the
+  #* for, plus `ts-npm` (ts/'s npm dependencies, for `npm run build` and
+  #* `npm test`). Composed by `uses:` rather than by repeating the emsdk entry, so the
   #* pinned toolchain hash has one home; the two bases stay separately declared
   #* because they are separately useful -- `wasm-build` alone is the toolchain,
   #* for someone who has the rest by another route.
@@ -209,4 +210,21 @@ package:
     uses:
     - default-dev
     - wasm-build
+    - ts-npm
     deps: []
+
+  #**************************************************************************
+  #* ts-npm -- the TypeScript package's npm dependencies
+  #*
+  #* ts/package.json stays the one list (npm and the published package read
+  #* it); this imports its dependencies and devDependencies (typescript,
+  #* vitest, @types/node) into ivpm's managed Node environment, packages/node,
+  #* rather than leaving `npm ci` in ts/ as a step to remember. A relative
+  #* `path` is resolved against this file, so it holds when pssparser is a
+  #* consumer's dependency too.
+  #**************************************************************************
+  - name: ts-npm
+    deps:
+    - name: pssparser-ts-npm
+      src: package.json
+      path: ts/package.json

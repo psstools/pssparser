@@ -4,9 +4,9 @@
 //! expect:          error
 //! detect:          required
 //! lrm:             B
-//! pssparser.id:    PSS028
-//! at:              19:5
-//! pssparser.match: syntax error at '}'
+//! pssparser.id:    PSS151
+//! at:              18:9
+//! pssparser.match: missing ';' after the last constraint, before '}'
 //! count:           1
 //! fix:            17:            arr[0][0][0][0][0] == 1;
 //! cause:            ;

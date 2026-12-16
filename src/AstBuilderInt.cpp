@@ -17,6 +17,7 @@
 #include <set>
 #include <vector>
 #include <cstdarg>
+#include "ConstraintRecovery.h"
 #include "dmgr/impl/DebugMacros.h"
 #include "pssp/impl/InternalError.h"
 #include "pssp/impl/ActivityScopes.h"
@@ -244,6 +245,7 @@ void AstBuilderInt::buildImpl(
 	parser.addErrorListener(this);
 
     parser.setProfile(m_enableProfile);
+    installConstraintRecovery(parser);
 
 	PSSParser::Compilation_unitContext *ctx = parser.compilation_unit();
     uint64_t parse_e = time_ms();
@@ -1979,6 +1981,7 @@ static std::map<std::string, ast::AssignOp> assign_op_m = {
 
 antlrcpp::Any AstBuilderInt::visitProcedural_assignment_stmt(PSSParser::Procedural_assignment_stmtContext *ctx) { 
     DEBUG_ENTER("visitProcedural_assignment_stmt");
+    checkStmtEnd(ctx->procedural_stmt_end());
     ast::IExpr *lhs = mkExprRefPath(ctx->ref_path());
     ast::AssignOp op = assign_op_m.find(ctx->assign_op()->getText())->second;
     ast::IExpr *rhs = mkExpr(ctx->expression());
@@ -1997,6 +2000,7 @@ antlrcpp::Any AstBuilderInt::visitProcedural_assignment_stmt(PSSParser::Procedur
 
 antlrcpp::Any AstBuilderInt::visitProcedural_void_function_call_stmt(PSSParser::Procedural_void_function_call_stmtContext *ctx) { 
     DEBUG_ENTER("visitProcedural_void_function_call_stmt");
+    checkStmtEnd(ctx->procedural_stmt_end());
     IExprRefPathStatic *prefix = 0;
 
     if (ctx->function_call()->is_global || 
@@ -2071,6 +2075,7 @@ antlrcpp::Any AstBuilderInt::visitProcedural_void_function_call_stmt(PSSParser::
 
 antlrcpp::Any AstBuilderInt::visitProcedural_return_stmt(PSSParser::Procedural_return_stmtContext *ctx) { 
     DEBUG_ENTER("visitProcedural_return_stmt");
+    checkStmtEnd(ctx->procedural_stmt_end());
     ast::IExpr *expr = ctx->expression()?mkExpr(ctx->expression()):0;
     ast::IProceduralStmtReturn *stmt = m_factory->mkProceduralStmtReturn(expr);
     // Without this the statement has no location, so a diagnostic about it
@@ -2123,7 +2128,13 @@ antlrcpp::Any AstBuilderInt::visitProcedural_repeat_stmt(PSSParser::Procedural_r
 
         m_exec_stmt = stmt;
         m_exec_stmt_cnt++;
-    } else if (ctx->is_repeat_while) {
+    } else if (ctx->is_repeat_while || ctx->is_do_while) {
+        // `do { } while (c);` (PSS155) is built as `repeat { } while (c);`.
+        if (ctx->is_do_while) {
+            reportCompatForm(ctx->is_do_while,
+                "'do { } while (c);' is C; PSS writes 'repeat { } while (c);'",
+                "PSS155");
+        }
         ast::IScopeChild *body = mkExecStmt(ctx->procedural_stmt());
         // `repeat ; while (...);` -- an empty statement -- leaves body null.
         if (body) {
@@ -2260,6 +2271,7 @@ antlrcpp::Any AstBuilderInt::visitProcedural_if_else_stmt(PSSParser::Procedural_
     std::vector<PSSParser::Procedural_else_if_clauseContext *> links =
         ctx->procedural_else_if_clause();
     for (PSSParser::Procedural_else_if_clauseContext *link : links) {
+        reportStraySemicolon(link->stray);
         cond = mkExpr(link->expression());
         if_s = mkExecStmt(link->procedural_stmt());
         clause = m_factory->mkProceduralStmtIfClause(
@@ -2270,6 +2282,7 @@ antlrcpp::Any AstBuilderInt::visitProcedural_if_else_stmt(PSSParser::Procedural_
     }
 
     PSSParser::Procedural_stmtContext *else_ctx = ctx->procedural_stmt(1);
+    reportStraySemicolon(ctx->stray);
 
     // The loop is greedy, so an `else if` is a link above. Should a parse
     // ever leave one as the final `else`, it is still flattened here, as
@@ -2351,6 +2364,7 @@ antlrcpp::Any AstBuilderInt::visitProcedural_match_stmt(PSSParser::Procedural_ma
 
 antlrcpp::Any AstBuilderInt::visitProcedural_break_stmt(PSSParser::Procedural_break_stmtContext *ctx) { 
     DEBUG_ENTER("visitProcedural_break_stmt");
+    checkStmtEnd(ctx->procedural_stmt_end());
     ast::IProceduralStmtBreak *stmt = m_factory->mkProceduralStmtBreak();
 
     m_exec_stmt = stmt;
@@ -2361,6 +2375,7 @@ antlrcpp::Any AstBuilderInt::visitProcedural_break_stmt(PSSParser::Procedural_br
 
 antlrcpp::Any AstBuilderInt::visitProcedural_continue_stmt(PSSParser::Procedural_continue_stmtContext *ctx) { 
     DEBUG_ENTER("visitProcedural_continue_stmt");
+    checkStmtEnd(ctx->procedural_stmt_end());
     ast::IProceduralStmtContinue *stmt = m_factory->mkProceduralStmtContinue();
 
     m_exec_stmt = stmt;
@@ -2372,6 +2387,7 @@ antlrcpp::Any AstBuilderInt::visitProcedural_continue_stmt(PSSParser::Procedural
 
 antlrcpp::Any AstBuilderInt::visitProcedural_data_declaration(PSSParser::Procedural_data_declarationContext *ctx) { 
     DEBUG_ENTER("visitProcedural_data_declaration");
+    checkStmtEnd(ctx->procedural_stmt_end());
 
     std::vector<PSSParser::Procedural_data_instantiationContext *> items = ctx->procedural_data_instantiation();
     for (std::vector<PSSParser::Procedural_data_instantiationContext *>::const_iterator
@@ -2445,6 +2461,7 @@ antlrcpp::Any AstBuilderInt::visitProcedural_data_declaration(PSSParser::Procedu
 
 antlrcpp::Any AstBuilderInt::visitProcedural_yield_stmt(PSSParser::Procedural_yield_stmtContext *ctx) {
     DEBUG_ENTER("visitProcedural_yield_stmt");
+    checkStmtEnd(ctx->procedural_stmt_end());
 
     m_exec_stmt = m_factory->mkProceduralStmtYield();
     m_exec_stmt_cnt++;
@@ -3817,24 +3834,12 @@ antlrcpp::Any AstBuilderInt::visitConstraint_declaration(PSSParser::Constraint_d
 		// wrapper desyncs ref-path resolution from symbol-tree navigation for
 		// constructs that introduce symbols (e.g. nested forall iterators).
 		if (ctx->constraint_set()->constraint_block()) {
-			std::vector<PSSParser::Constraint_body_itemContext *> items =
-				ctx->constraint_set()->constraint_block()->constraint_body_item();
-			for (std::vector<PSSParser::Constraint_body_itemContext *>::const_iterator
-				it=items.begin(); it!=items.end(); it++) {
-				(*it)->accept(this);
-			}
+			acceptConstraintBlockItems(ctx->constraint_set()->constraint_block());
 		} else {
 			ctx->constraint_set()->accept(this);
 		}
 	} else {
-		std::vector<PSSParser::Constraint_body_itemContext *> items = 
-			ctx->constraint_block()->constraint_body_item();
-        DEBUG("constraint_body: %d", items.size());
-		for (std::vector<PSSParser::Constraint_body_itemContext *>::const_iterator
-			it=items.begin();
-			it!=items.end(); it++) {
-			(*it)->accept(this);
-		}
+		acceptConstraintBlockItems(ctx->constraint_block());
 	}
 
 	m_constraint_s.pop_back();
@@ -3868,12 +3873,7 @@ antlrcpp::Any AstBuilderInt::visitGeneric_constraint_bool(PSSParser::Generic_con
     // was left unbound.
     m_constraint_s.push_back(constraint);
     if (ctx->constraint_set()->constraint_block()) {
-        std::vector<PSSParser::Constraint_body_itemContext *> items =
-            ctx->constraint_set()->constraint_block()->constraint_body_item();
-        for (std::vector<PSSParser::Constraint_body_itemContext *>::const_iterator
-            it=items.begin(); it!=items.end(); it++) {
-            (*it)->accept(this);
-        }
+        acceptConstraintBlockItems(ctx->constraint_set()->constraint_block());
     } else {
         ctx->constraint_set()->accept(this);
     }
@@ -3931,13 +3931,7 @@ antlrcpp::Any AstBuilderInt::visitConstraint_block(PSSParser::Constraint_blockCo
 	ast::IConstraintScope *scope = m_factory->mkConstraintScope();
 //	scope->setParent(m_constraint_s.back());
 	m_constraint_s.push_back(scope);
-	std::vector<PSSParser::Constraint_body_itemContext *> items = ctx->constraint_body_item();
-    DEBUG("items: %d", items.size());
-	for (std::vector<PSSParser::Constraint_body_itemContext *>::const_iterator
-		it=items.begin();
-		it!=items.end(); it++) {
-		(*it)->accept(this);
-	}
+	acceptConstraintBlockItems(ctx);
 	m_constraint_s.pop_back();
 
     DEBUG("scope: %d", scope->getConstraints().size());
@@ -4022,7 +4016,12 @@ void AstBuilderInt::acceptLocatedConstraintItem(antlr4::ParserRuleContext *ctx) 
 		}
 	}
 
-	visitChildren(ctx);
+	if (PSSParser::Unterminated_constraint_itemContext *u =
+			dynamic_cast<PSSParser::Unterminated_constraint_itemContext *>(ctx)) {
+		addExprConstraint(u->expression());
+	} else {
+		visitChildren(ctx);
+	}
 
 	if (is_stmt) {
 		ast::IScopeChild *built = (scope)
@@ -4057,16 +4056,69 @@ void AstBuilderInt::acceptLocatedConstraintItem(antlr4::ParserRuleContext *ctx) 
 
 antlrcpp::Any AstBuilderInt::visitExpression_constraint_item(PSSParser::Expression_constraint_itemContext *ctx) {
 	DEBUG_ENTER("visitExpression_constraint_item");
+	addExprConstraint(ctx->expression());
+	DEBUG_LEAVE("visitExpression_constraint_item");
+	return 0;
+}
+
+// PSS151: the last expression constraint of a block, written with no ';'
+// (`with { a; b }`). B.14 requires the ';', so it is an error -- but one a
+// host may demote (MarkerCollector::demotable), for models written for tools
+// that accept the form. It is built exactly as `b;` would be either way, so a
+// demoted marker leaves a sound AST. Located at the '}' the ';' should have
+// preceded, where the syntax error used to be reported.
+antlrcpp::Any AstBuilderInt::visitUnterminated_constraint_item(PSSParser::Unterminated_constraint_itemContext *ctx) {
+	DEBUG_ENTER("visitUnterminated_constraint_item");
+	PSSParser::Constraint_blockContext *blk =
+		dynamic_cast<PSSParser::Constraint_blockContext *>(ctx->parent);
+	reportUnterminated((blk && blk->TOK_RCBRACE()) ? blk->TOK_RCBRACE()->getSymbol() : ctx->stop);
+	acceptLocatedConstraintItem(ctx);
+	DEBUG_LEAVE("visitUnterminated_constraint_item");
+	return 0;
+}
+
+void AstBuilderInt::checkStmtEnd(PSSParser::Procedural_stmt_endContext *end) {
+	// The empty form starts at the '}' it stands before (the rule's predicate).
+	if (end && !end->TOK_SEMICOLON() && end->start
+			&& end->start->getType() == PSSParser::TOK_RCBRACE) {
+		reportUnterminated(end->start, "statement");
+	}
+}
+
+void AstBuilderInt::reportUnterminated(Token *close, const char *what) {
+	reportCompatForm(close,
+		std::string("missing ';' after the last ") + what + ", before '}'",
+		"PSS151");
+}
+
+void AstBuilderInt::reportStraySemicolon(Token *stray) {
+	if (stray) {
+		reportCompatForm(stray, "';' before 'else' ends the 'if'; delete it", "PSS156");
+	}
+}
+
+void AstBuilderInt::reportCompatForm(Token *at, const std::string &msg, const char *code) {
+	if (!m_marker_l || !at) {
+		return;
+	}
+	ast::Location loc;
+	loc.fileid = m_file_id;
+	loc.lineno = at->getLine();
+	loc.linepos = at->getCharPositionInLine() + 1;
+	loc.extent = at->getText().size();
+	Marker m(msg, MarkerSeverityE::Error, loc, std::string(code));
+	m_marker_l->marker(&m);
+}
+
+void AstBuilderInt::addExprConstraint(PSSParser::ExpressionContext *expr) {
 	ast::IConstraintStmtExpr *c = m_factory->mkConstraintStmtExpr(
-		mkExpr(ctx->expression()));
+		mkExpr(expr));
 	m_constraint = c;
 	if (m_constraint_s.size() > 0) {
         c->setIndex(m_constraint_s.back()->getConstraints().size());
 		m_constraint_s.back()->getConstraints().push_back(ast::IConstraintStmtUP(c));
 	}
 	attachPendingAnnotations(c);
-	DEBUG_LEAVE("visitExpression_constraint_item");
-	return 0;
 }
 
 antlrcpp::Any AstBuilderInt::visitProcedural_compile_if(PSSParser::Procedural_compile_ifContext *ctx) {
@@ -4661,6 +4713,7 @@ antlrcpp::Any AstBuilderInt::visitIf_constraint_item(PSSParser::If_constraint_it
 	visitConstraintSetItems(ctx->constraint_set(0));
 	m_constraint_s.pop_back();
 
+	reportStraySemicolon(ctx->stray);
 	if (ctx->constraint_set(1)) {
 		false_c = m_factory->mkConstraintScope();
 		m_constraint_s.push_back(false_c);
@@ -4811,16 +4864,19 @@ void AstBuilderInt::visitConstraintSetItems(PSSParser::Constraint_setContext *ct
 	if (ctx->constraint_body_item()) {
 		ctx->constraint_body_item()->accept(this);
 	} else {
-		std::vector<PSSParser::Constraint_body_itemContext *> items =
-			ctx->constraint_block()->constraint_body_item();
-		for (std::vector<PSSParser::Constraint_body_itemContext *>::const_iterator
-			it=items.begin();
-			it!=items.end(); it++) {
-			(*it)->accept(this);
-		}
+		acceptConstraintBlockItems(ctx->constraint_block());
 	}
 
 	DEBUG_LEAVE("visitConstraintSetItems");
+}
+
+void AstBuilderInt::acceptConstraintBlockItems(PSSParser::Constraint_blockContext *ctx) {
+	for (PSSParser::Constraint_body_itemContext *it : ctx->constraint_body_item()) {
+		it->accept(this);
+	}
+	if (ctx->last) {
+		ctx->last->accept(this);
+	}
 }
 
 // B.17 Expressions
@@ -5987,6 +6043,39 @@ void AstBuilderInt::syntaxError(
 		// suppressing by token text alone loses it.
 		RewrittenSyntaxError rewritten = rewriteSyntaxError(
 			msg, sym, symbolIsKeyword(recognizer, offendingSymbol));
+		// A statement's end (procedural_stmt_end) is ';', or nothing before
+		// '}' (PSS151). Anything else fails the rule's predicate, which ANTLR
+		// reports as "no viable alternative"; it is a missing ';'.
+		// The same failure is usually reported a step earlier, by the loop of
+		// the statement's last expression: deciding whether the expression
+		// ends there evaluates the predicate, which fails, so neither going on
+		// nor ending is viable.
+		// A declaration's own loops (more declarators, array dimensions, an
+		// initializer) fail the same way. Like A9 and Q2, only when the
+		// offending token starts a new line: on one line, it is not clear
+		// that a ';' is what is missing.
+		bool noviable = msg.find("no viable alternative") != std::string::npos;
+		bool ends_stmt = rule_idx == PSSParser::RuleProcedural_stmt_end
+			|| (noviable && (rule_idx == PSSParser::RuleProcedural_data_instantiation
+				|| rule_idx == PSSParser::RuleProcedural_data_declaration));
+		if (!ends_stmt && rule_idx == PSSParser::RuleExpression && noviable
+				&& parser->getContext()->parent) {
+			size_t up = static_cast<antlr4::ParserRuleContext *>(
+				parser->getContext()->parent)->getRuleIndex();
+			ends_stmt = up == PSSParser::RuleProcedural_assignment_stmt
+				|| up == PSSParser::RuleProcedural_return_stmt
+				|| up == PSSParser::RuleProcedural_data_instantiation;
+		}
+		if (ends_stmt) {
+			Token *prev = previousDefaultToken(parser, tok_idx);
+			if (sym != "}" && prev && prev->getLine() < offendingSymbol->getLine()) {
+				rewritten = {"expected ';' before '" + sanitizeSymForMessage(sym) + "'", "PSS020"};
+			} else if (rule_idx == PSSParser::RuleProcedural_stmt_end) {
+				// The predicate's own failure must not reach the user as ANTLR
+				// wrote it ("rule ... failed predicate").
+				rewritten = {"syntax error at '" + sanitizeSymForMessage(sym) + "'", "PSS028"};
+			}
+		}
 		bool complainsAboutTheCloser =
 			rewritten.msg.rfind("unexpected ", 0) == 0;
 		if (!suppress && m_last_syntax_error_token_idx >= 0 &&
@@ -7254,7 +7343,42 @@ bool AstBuilderInt::evalConstantExpression(PSSParser::Constant_expressionContext
     return evalExpression(ctx->expression(), val);
 }
 
-bool AstBuilderInt::evalExpression(PSSParser::ExpressionContext *ctx, int64_t &val) {
+bool AstBuilderInt::evalExpression(
+        PSSParser::ExpressionContext    *ctx,
+        int64_t                         &val,
+        ast::IEnumDecl                  *expected) {
+    if (ctx->lhs && ctx->rhs
+            && (ctx->logical_and_op() || ctx->logical_or_op())) {
+        // `&&` and `||` are lazy (8.5.2): the right operand is not evaluated
+        // when the left decides. A compile-time condition relies on it to
+        // guard a name that may not exist: `compile has(X) && X == 1`.
+        int64_t lhs = 0, rhs = 0;
+        if (!evalExpression(ctx->lhs, lhs)) {
+            return false;
+        }
+        bool is_and = (ctx->logical_and_op() != 0);
+        if (is_and ? !lhs : lhs) {
+            val = is_and ? 0 : 1;
+            return true;
+        }
+        if (!evalExpression(ctx->rhs, rhs)) {
+            return false;
+        }
+        val = (rhs != 0);
+        return true;
+    }
+    if (ctx->lhs && ctx->rhs && ctx->eq_neq_op()) {
+        // The right operand's expected type is the left's (8.4.3), so an
+        // item of the left's enum may be written there unqualified
+        // (7.5.1 i). The left has none, as in the linker (ruling R22).
+        int64_t lhs = 0, rhs = 0;
+        if (!evalExpression(ctx->lhs, lhs)
+                || !evalExpression(ctx->rhs, rhs, enumTypeOfExpr(ctx->lhs))) {
+            return false;
+        }
+        val = (ctx->eq_neq_op()->getText() == "==") ? (lhs == rhs) : (lhs != rhs);
+        return true;
+    }
     if (ctx->cast_expression()) {
         // The value, not converted to the cast's type: what this has always
         // done for a cast in a constant expression.
@@ -7325,7 +7449,10 @@ bool AstBuilderInt::evalExpression(PSSParser::ExpressionContext *ctx, int64_t &v
             if (!evalExpression(ctx->lhs, cond)) {
                 return false;
             }
-            return evalExpression(cond ? ctx->conditional_expr()->true_expr : ctx->conditional_expr()->false_expr, val);
+            return evalExpression(
+                cond ? ctx->conditional_expr()->true_expr : ctx->conditional_expr()->false_expr,
+                val,
+                expected);
         } else {
             return false;
         }
@@ -7353,13 +7480,20 @@ bool AstBuilderInt::evalExpression(PSSParser::ExpressionContext *ctx, int64_t &v
             val = (int64_t)strtod(stripSeparators(txt).c_str(), 0);
             return true;
         } else if (ctx->primary()->paren_expr()) {
-            return evalExpression(ctx->primary()->paren_expr()->expression(), val);
+            return evalExpression(ctx->primary()->paren_expr()->expression(), val, expected);
         } else if (ctx->primary()->compile_has_expr()) {
             val = evalCompileHas(ctx->primary()->compile_has_expr()->ref_path()) ? 1 : 0;
             return true;
         } else if (ctx->primary()->ref_path()) {
             PSSParser::Ref_pathContext *rp = ctx->primary()->ref_path();
             ast::IScopeChild *target = resolveRefPathTarget(rp);
+            if (!target && expected && !rp->static_ref_path() && !rp->bit_slice()
+                    && rp->hierarchical_id()
+                    && rp->hierarchical_id()->member_path_elem().size() == 1
+                    && rp->hierarchical_id()->member_path_elem(0)->member_path_elem_index().empty()) {
+                target = findEnumItem(expected,
+                    rp->hierarchical_id()->member_path_elem(0)->identifier()->getText());
+            }
             if (!target || !evalScopeChildValue(target, val)) {
                 return false;
             }
@@ -7367,6 +7501,68 @@ bool AstBuilderInt::evalExpression(PSSParser::ExpressionContext *ctx, int64_t &v
         }
     }
     return false;
+}
+
+ast::IEnumDecl *AstBuilderInt::enumTypeOfExpr(PSSParser::ExpressionContext *ctx) {
+    while (ctx && ctx->primary() && ctx->primary()->paren_expr()) {
+        ctx = ctx->primary()->paren_expr()->expression();
+    }
+    if (!ctx || !ctx->primary() || !ctx->primary()->ref_path()
+            || ctx->primary()->ref_path()->bit_slice()) {
+        return 0;
+    }
+    return enumTypeOf(resolveRefPathTarget(ctx->primary()->ref_path()));
+}
+
+ast::IEnumItem *AstBuilderInt::findEnumItem(ast::IEnumDecl *decl, const std::string &name) {
+    if (!decl) {
+        return 0;
+    }
+    for (std::vector<ast::IEnumItemUP>::const_iterator
+        it=decl->getItems().begin(); it!=decl->getItems().end(); it++) {
+        if ((*it)->getName() && (*it)->getName()->getId() == name) {
+            return it->get();
+        }
+    }
+    return 0;
+}
+
+ast::IEnumDecl *AstBuilderInt::enumTypeOf(ast::IScopeChild *c) {
+    ast::IField *f = NodeKind::cast<ast::IField>(c);
+    if (!f) {
+        // An enum item names its enum only through the linker's scope
+        // (EnumItem.upper), which is not built yet: a comparison of an item
+        // with an unqualified item has no context, as before.
+        return 0;
+    }
+    ast::IDataTypeUserDefined *ud = NodeKind::cast<ast::IDataTypeUserDefined>(f->getType());
+    if (!ud || !ud->getType_id()) {
+        return 0;
+    }
+    std::vector<std::string> path;
+    for (std::vector<ast::ITypeIdentifierElemUP>::const_iterator
+        it=ud->getType_id()->getElems().begin();
+        it!=ud->getType_id()->getElems().end(); it++) {
+        if (!(*it)->getId() || (*it)->getParams()) {
+            return 0;
+        }
+        path.push_back((*it)->getId()->getId());
+    }
+    if (path.empty()) {
+        return 0;
+    }
+    // The type is named where the field is declared, not where it is read.
+    ast::IScope *start = f->getParent() ? f->getParent() : scope();
+    return NodeKind::cast<ast::IEnumDecl>(
+        resolvePathTarget(start, path, ud->getIs_global()));
+}
+
+ast::IEnumDecl *AstBuilderInt::enumTypeOfAstExpr(ast::IScope *eval_scope, ast::IExpr *expr) {
+    ast::IExprRefPath *rp = NodeKind::cast<ast::IExprRefPath>(expr);
+    if (!rp) {
+        return 0;
+    }
+    return enumTypeOf(resolveRefPathTarget(eval_scope, rp));
 }
 
 /**
@@ -7418,7 +7614,11 @@ bool AstBuilderInt::applyRefPathSelect(PSSParser::Ref_pathContext *rp, int64_t &
     return true;
 }
 
-bool AstBuilderInt::evalAstExpression(ast::IScope *eval_scope, ast::IExpr *expr, int64_t &val) {
+bool AstBuilderInt::evalAstExpression(
+        ast::IScope     *eval_scope,
+        ast::IExpr      *expr,
+        int64_t         &val,
+        ast::IEnumDecl  *expected) {
     if (!expr) {
         return false;
     }
@@ -7439,7 +7639,7 @@ bool AstBuilderInt::evalAstExpression(ast::IScope *eval_scope, ast::IExpr *expr,
         if (!evalAstExpression(eval_scope, c->getCond_e(), cond)) {
             return false;
         }
-        return evalAstExpression(eval_scope, cond ? c->getTrue_e() : c->getFalse_e(), val);
+        return evalAstExpression(eval_scope, cond ? c->getTrue_e() : c->getFalse_e(), val, expected);
     } else if (ast::IExprCompileHas *h = NodeKind::cast<ast::IExprCompileHas>(expr)) {
         if (!h->getRef()) {
             return false;
@@ -7448,11 +7648,39 @@ bool AstBuilderInt::evalAstExpression(ast::IScope *eval_scope, ast::IExpr *expr,
         return true;
     } else if (ast::IExprRefPath *rp = NodeKind::cast<ast::IExprRefPath>(expr)) {
         ast::IScopeChild *target = resolveRefPathTarget(eval_scope, rp);
+        ast::IExprRefPathContext *cr = NodeKind::cast<ast::IExprRefPathContext>(expr);
+        if (!target && expected && cr && !cr->getIs_super() && !cr->getSlice()
+                && cr->getHier_id() && cr->getHier_id()->getElems().size() == 1
+                && cr->getHier_id()->getElems().at(0)->getId()
+                && !cr->getHier_id()->getElems().at(0)->getParams()
+                && cr->getHier_id()->getElems().at(0)->getSubscript().empty()) {
+            // An unqualified item of the enum the context expects (7.5.1 i).
+            target = findEnumItem(expected,
+                cr->getHier_id()->getElems().at(0)->getId()->getId());
+        }
         return target ? evalScopeChildValue(target, val) : false;
     } else if (ast::IExprBin *b = NodeKind::cast<ast::IExprBin>(expr)) {
         int64_t lhs = 0, rhs = 0;
+        if (b->getOp() == ast::ExprBinOp::BinOp_LogAnd || b->getOp() == ast::ExprBinOp::BinOp_LogOr) {
+            // Lazy, as in the parse-tree evaluator (8.5.2).
+            bool is_and = (b->getOp() == ast::ExprBinOp::BinOp_LogAnd);
+            if (!evalAstExpression(eval_scope, b->getLhs(), lhs)) {
+                return false;
+            }
+            if (is_and ? !lhs : lhs) {
+                val = is_and ? 0 : 1;
+                return true;
+            }
+            if (!evalAstExpression(eval_scope, b->getRhs(), rhs)) {
+                return false;
+            }
+            val = (rhs != 0);
+            return true;
+        }
         if (b->getOp() == ast::ExprBinOp::BinOp_Eq || b->getOp() == ast::ExprBinOp::BinOp_Ne) {
-            if (evalAstExpression(eval_scope, b->getLhs(), lhs) && evalAstExpression(eval_scope, b->getRhs(), rhs)) {
+            // The right operand only, as above (8.4.3, ruling R22).
+            if (evalAstExpression(eval_scope, b->getLhs(), lhs)
+                    && evalAstExpression(eval_scope, b->getRhs(), rhs, enumTypeOfAstExpr(eval_scope, b->getLhs()))) {
                 val = (b->getOp() == ast::ExprBinOp::BinOp_Eq) ? (lhs == rhs) : (lhs != rhs);
                 return true;
             }
@@ -8171,7 +8399,8 @@ bool AstBuilderInt::evalEnumItemExpression(
 bool AstBuilderInt::evalScopeChildValue(ast::IScopeChild *target, int64_t &val) {
     if (ast::IField *f = NodeKind::cast<ast::IField>(target)) {
         if (f->getInit()) {
-            return evalAstExpression(f->getParent(), f->getInit(), val);
+            // An enum constant's initializer may name an item unqualified.
+            return evalAstExpression(f->getParent(), f->getInit(), val, enumTypeOf(f));
         }
     } else if (ast::IEnumItem *e = NodeKind::cast<ast::IEnumItem>(target)) {
         // Prefer pre-computed index (set during enum declaration)

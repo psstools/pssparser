@@ -14,6 +14,17 @@ import { AST_SCHEMA_HASH } from './schemaHash.js';
  */
 export interface ParserSessionHandle {
   setMaxErrors(n: number): void;
+  /** Demote a demotable error to 'warning', 'info' or 'hint'; false, changing
+   *  nothing, for any other code or severity. */
+  setSeverityOverride(code: string, severity: string): boolean;
+  /** The codes setSeverityOverride accepts: a JSON array of strings. */
+  demotableCodesJson(): string;
+  /** IParserSession::enableExtension; "" enables it in every source. */
+  enableExtension(name: string, file: string): boolean;
+  /** The language extensions: a JSON array of {name, report, layer, codes, summary}. */
+  extensionsJson(): string;
+  /** Whether a configuration glob takes a '/'-separated path relative to its directory. */
+  pathGlobMatches(pattern: string, relPath: string): boolean;
   setCollectDocstrings(c: boolean): void;
   getCollectDocstrings(): boolean;
   setCollectComments(c: boolean): void;

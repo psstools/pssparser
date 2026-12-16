@@ -56,6 +56,8 @@ Common options
   how warnings are reported (see `Warning policy`_)
 - ``--stats`` / ``--stats-no-timing`` report what the run did (see
   `Run statistics`_)
+- ``--allow NAME`` enables a language extension in every file (repeatable;
+  see :doc:`extensions`); ``--list-language-extensions`` lists them
 - ``--max-errors N`` stops reporting further errors for a file after ``N``
   (default 20; ``0`` disables the cap). Only error-severity diagnostics count
   against it — warnings never trigger it, and a clean file never sees it.
@@ -187,6 +189,15 @@ These flags do **not** require source files.
     .. code-block:: bash
 
        pssparser --explain import-after-declaration
+
+``--list-language-extensions``
+    Print the language extensions ``--allow`` accepts -- name, how a use is
+    reported, layer, summary and the errors it accepts -- then exit with
+    code 0.  See :doc:`extensions`.
+
+    .. code-block:: bash
+
+       pssparser --list-language-extensions
 
 ``--list-extensions``
     Print the installed checker extensions — name, version, distribution,
@@ -613,6 +624,13 @@ Lint and output settings
 
    [waivers]
    source = false                 # ignore waivers written in the source (docs: waivers)
+
+   [language]
+   extensions = ["semicolon-optional"]   # language extensions, every file (docs: extensions)
+
+   [[language.overrides]]         # per path, globs as [[lint.overrides]]
+   files = ["vendor/**"]
+   extensions = ["semicolon-optional"]
 
 ``--lint-profile`` and ``--no-lint`` override ``lint.profile``;
 ``--baseline`` and ``--no-baseline`` override ``lint.baseline``.

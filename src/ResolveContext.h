@@ -49,6 +49,9 @@
 
 namespace pssp {
 
+class LangExtensions;
+
+
 
 
 
@@ -143,10 +146,31 @@ public:
     }
 
     /**
+     * The language extensions in force (LangExtensions.h); null when none
+     * are. A pass asks `use(name, loc)` at the location that decides.
+     */
+    void setLangExtensions(LangExtensions *e) { m_lang_ext = e; }
+
+    LangExtensions *langExtensions() const { return m_lang_ext; }
+
+    /**
      * Maps a member re-homed by TaskApplyTypeExtensions to the scope that
      * lexically declared it. Populated by that pass; read by TaskResolveRefs
      * to know when to push an extension context.
      */
+    /**
+     * The prototypes of imports that repeat an earlier import of their
+     * function (TaskBuildSymbolTree::repeatImports), reported once the
+     * declarations are compared (TaskResolveRefs::reportRepeatImports).
+     */
+    void setRepeatImports(const std::set<ast::IFunctionPrototype *> &s) {
+        m_repeat_imports = s;
+    }
+
+    bool isRepeatImport(ast::IFunctionPrototype *p) const {
+        return m_repeat_imports.count(p) != 0;
+    }
+
     void setExtensionDeclScopes(
         const std::map<ast::IScopeChild *, ast::ISymbolScope *> &m) {
         m_ext_decl_scope = m;
@@ -537,7 +561,9 @@ private:
     std::vector<ast::ISymbolScope *>                m_inline_ctxt_s;
     std::vector<ast::ISymbolScope *>                m_ext_ctxt_s;
     std::map<ast::IScopeChild *, ast::ISymbolScope *> m_ext_decl_scope;
+    std::set<ast::IFunctionPrototype *>             m_repeat_imports;
     InstanceExtensionMap                            m_inst_exts;
+    LangExtensions                                  *m_lang_ext = 0;
     std::set<ast::IExtendType *>                    m_inst_applied;
     IFactory                                        *m_factory;
     IMarkerListener                                 *m_marker_l;

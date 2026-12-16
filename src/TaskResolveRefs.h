@@ -19,6 +19,7 @@
  *     Author: 
  */
 #pragma once
+#include <functional>
 #include "dmgr/IDebugMgr.h"
 #include "pssp/IFactory.h"
 #include "pssp/IMarkerListener.h"
@@ -728,7 +729,25 @@ protected:
      * What is deliberately *not* compared is as much of the design as what is;
      * see the two helpers below and §41 of the fix plan.
      */
-    void checkDeclarationConsistency(ast::ISymbolFunctionScope *i);
+    bool checkDeclarationConsistency(ast::ISymbolFunctionScope *i);
+
+    /**
+     * `static const int X = X;` where an outer constant `X` exists: PSS160,
+     * which 'const-init-outer' accepts by binding `use` (its `path`) to the
+     * outer constant. False, reporting nothing, when there is no outer one.
+     */
+    bool initFromOuter(
+        ast::IField             *i,
+        ast::IExprId            *use,
+        ast::ISymbolRefPath     *path);
+
+    /**
+     * checkDeclarationConsistency(), then each import of `i` that repeats
+     * an earlier one (ResolveContext::isRepeatImport): PSS158, which
+     * 'duplicate-import' accepts, when the declarations agree; "already
+     * imported" (PSS003), then the disagreement, when they do not.
+     */
+    void reportRepeatImports(ast::ISymbolFunctionScope *i);
 
     /**
      * The return-type half of checkDeclarationConsistency(). True if it
@@ -764,7 +783,9 @@ protected:
         ast::IFunctionPrototype     *base,
         ast::IFunctionPrototype     *p,
         TaskCompareTypeRefs         &comp,
-        const std::string           &who="");
+        const std::string           &who="",
+        bool                        p_first=false,
+        bool                        prefix=false);
 
     /**
      * A component function that shadows one of a base component (LRM 20.2,
@@ -957,6 +978,25 @@ private:
      * argument is decided then (reportEnumItemFallback).
      */
     std::unordered_map<ast::IExpr *, ast::IFunctionParamDecl *> m_pending_formal;
+
+    /**
+     * The right operand of `==`/`!=` whose left operand's walk was deferred
+     * (deferUntilTypesBound): the left's type, and so the right's expected
+     * type, is known only once resolution is done (a field of a struct
+     * declared after the use). As for m_pending_formal, LINT101 on a bare
+     * item there is decided then. Keyed by the right operand.
+     */
+    std::unordered_map<ast::IExpr *, ast::IExpr *> m_pending_lhs;
+
+    /**
+     * Loop iterators left untyped because their collection's element type
+     * was not bound yet (a list field of a struct declared after the loop),
+     * and how to type each again before the deferred paths are retried.
+     */
+    std::unordered_map<ast::IScopeChild *, std::function<void()>> m_untyped_iters;
+
+    /** True if `e` is a reference path waiting in m_deferred. */
+    bool isDeferred(ast::IExpr *e) const;
 
     /**
      * A reference path waiting for its types (deferUntilTypesBound), with

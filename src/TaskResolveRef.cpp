@@ -136,7 +136,7 @@ void TaskResolveRef::visitDataTypeUserDefined(ast::IDataTypeUserDefined *i) {
         DEBUG_LEAVE("visitDataTypeUserDefined");
         return;
     }
-    ast::ISymbolRefPath *target = TaskResolveRef(m_ctxt).resolve(i->getType_id());
+    ast::ISymbolRefPath *target = TaskResolveRef(m_ctxt).typesOnly().resolve(i->getType_id());
 
     if (target) {
         DEBUG("Success");
@@ -418,6 +418,24 @@ void TaskResolveRef::visitTypeIdentifier(ast::ITypeIdentifier *i) {
     ast::ISymbolRefPath *root = i->getIs_global()
         ? findGlobalRoot(i->getElems().at(0)->getId())
         : findRoot(i->getElems().at(0)->getId());
+
+    // In a data type (typesOnly()), a type of the name wins over a field,
+    // handle or label that shares it and is nearer (18.3: a type position
+    // references a type): `producer_a : do producer_a;`. With no such type
+    // the value stays, for `do h` on a handle and for the report that an
+    // instance is not a type.
+    if (root && m_types_only && !i->getIs_global()
+            && NameLookup::isValueDecl(TaskResolveSymbolPathRef(
+                m_ctxt->getDebugMgr(), m_ctxt->root()).resolve(root))) {
+        m_ctxt->pushQuiet();
+        ast::ISymbolRefPath *type_root = NameLookup(m_ctxt).typesOnly(true)
+            .lookupFirst(i->getElems().at(0)->getId());
+        m_ctxt->popQuiet();
+        if (type_root) {
+            delete root;
+            root = type_root;
+        }
+    }
 
     if (!root) {
         const std::string &name = i->getElems().at(0)->getId()->getId();

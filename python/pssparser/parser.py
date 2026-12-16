@@ -1,6 +1,7 @@
+import os
 import time
 from io import StringIO
-from typing import Dict, List, NamedTuple, Optional, Tuple, TextIO
+from typing import Any, Dict, List, NamedTuple, Optional, Tuple, TextIO
 
 #: The marker ID of an internal error -- a defect in pssparser, not in the
 #: model (symbol-resolution-plan.md INV-1). Kept in step with
@@ -118,6 +119,8 @@ class Parser(object):
         #: outside -- reporting it as part of the user's parse time would be a
         #: lie the number gets quoted for.
         self._timings_ns : Dict[str,int] = {}
+        #: enable_extension()'s per-path enables: (name, globs, base dir).
+        self._ext_globs : List[Tuple[str, List[str], str]] = []
 
     def _add_timing(self, phase: str, ns: int) -> None:
         self._timings_ns[phase] = self._timings_ns.get(phase, 0) + ns
@@ -136,6 +139,80 @@ class Parser(object):
         cutoff.
         """
         self._session.setMaxErrors(max_errors)
+
+    def set_severity(self, code: str, severity: str) -> None:
+        """Report the demotable error ``code`` at ``severity`` instead.
+
+        Only the codes :meth:`demotable_codes` lists may be demoted -- today
+        ``PSS151``, a block's last constraint or statement written with no
+        ``;``; ``PSS153``, a label inside a ``replicate`` with no label
+        array; ``PSS155``, C's ``do { } while (c);``; ``PSS156``, a ``;``
+        before ``else``; ``PSS157``, an action and a function of one name;
+        ``PSS158``, a repeated import; ``PSS159``, an ``extend`` of an
+        undeclared ``pss_top``; ``PSS160``, ``const N = N`` hiding an outer
+        ``N``; ``PSS161``, a constraint named like a field; and ``PSS162``, an
+        override leaving out defaulted parameters. Each is a
+        construct pssparser builds as its language extension does (demoting
+        PSS153 or PSS157-PSS162 enables that extension), so a
+        demoted marker does not count as an error and the model parses and
+        links. ``severity`` is ``"warning"``, ``"info"`` or ``"hint"``.
+        Applies to every parse and link from this point on.
+
+        :raises ValueError: ``code`` is not demotable, or ``severity`` is
+            not one of the three.
+        """
+        from pssparser.core import MarkerSeverityE
+        sevs = {"warning": MarkerSeverityE.Warn, "info": MarkerSeverityE.Info,
+                "hint": MarkerSeverityE.Hint}
+        sev = sevs.get(severity)
+        if sev is None:
+            raise ValueError(
+                f"severity {severity!r} is not one of {', '.join(sevs)}")
+        if not self._session.setSeverityOverride(code, int(sev)):
+            raise ValueError(
+                f"{code!r} is not a demotable error; only "
+                f"{', '.join(self.demotable_codes())} can be demoted")
+
+    def demotable_codes(self) -> List[str]:
+        """The error codes :meth:`set_severity` accepts."""
+        return list(self._session.demotableCodes())
+
+    def enable_extension(self, name: str, files: Optional[List[str]] = None,
+                         base_dir: Optional[str] = None) -> None:
+        """Enable the language extension ``name`` (``docs/extensions.rst``).
+
+        With no ``files`` it is enabled in every source; otherwise in each
+        source whose path one of the globs takes, by the rule of
+        ``[[lint.overrides]] files``: relative to ``base_dir`` (default: the
+        working directory), ``*`` within a path step, ``**`` across them, a
+        glob without ``/`` matching a name at any depth. Applies to every
+        parse from this point on. A model may also enable one where it needs
+        it, with ``@pssp_ext_pkg::allow`` or ``// pssparser allow``.
+
+        :raises ValueError: ``name`` is not an extension
+            :func:`extensions` lists.
+        """
+        if not any(e["name"] == name for e in extensions()):
+            from pssparser.cli.suggestion import suggest
+            near = suggest(name, [e["name"] for e in extensions()])
+            raise ValueError(
+                f"{name!r} is not a language extension"
+                + (f"; did you mean {near!r}?" if near else ""))
+        if not files:
+            self._session.enableExtension(name, "")
+            return
+        self._ext_globs.append(
+            (name, list(files), os.path.abspath(base_dir or os.getcwd())))
+
+    def _enable_for(self, source: str) -> None:
+        """Enable, for ``source``, the extensions whose globs take it."""
+        if not self._ext_globs:
+            return
+        path = os.path.abspath(source)
+        for name, globs, base in self._ext_globs:
+            rel = os.path.relpath(path, base).replace(os.sep, "/")
+            if any(self._session.pathGlobMatches(g, rel) for g in globs):
+                self._session.enableExtension(name, source)
 
     @property
     def _files(self) -> List['zsp_ast.GlobalScope']:
@@ -159,6 +236,7 @@ class Parser(object):
             self._add_timing("stdlib", time.perf_counter_ns() - t0)
 
     def _parse_one(self, name: str, text: str) -> None:
+        self._enable_for(name)
         if not self._session.parseSource(name, text):
             self._markers = self._session.markers()
             raise ParseException(self._mkErrorMessage(), self._markers)
@@ -318,3 +396,34 @@ class Parser(object):
     @property
     def root(self) -> 'zsp_ast.RootSymbolScope':
         return self._root
+
+
+_DEMOTABLE: Optional[List[str]] = None
+
+
+def extensions() -> List[Dict[str, Any]]:
+    """The language extensions pssparser implements, in name order: each a
+    dict with ``name``, ``report`` (``"warning"`` or ``"note"``), ``layer``
+    (``"parse"``, ``"link"`` or ``"semantics"``), ``codes`` (the errors a
+    parse-level one accepts) and ``summary``."""
+    import json
+    global _EXTENSIONS
+    if _EXTENSIONS is None:
+        import pssparser.core as zspp
+        _EXTENSIONS = json.loads(
+            zspp.Factory.inst().mkParserSession().extensionsJson())
+    return [dict(e) for e in _EXTENSIONS]
+
+
+_EXTENSIONS: Optional[List[Dict[str, Any]]] = None
+
+
+def demotable_codes() -> List[str]:
+    """The error codes a host may demote (:meth:`Parser.set_severity`),
+    as the core lists them; without building a :class:`Parser`."""
+    global _DEMOTABLE
+    if _DEMOTABLE is None:
+        import pssparser.core as zspp
+        _DEMOTABLE = list(
+            zspp.Factory.inst().mkParserSession().demotableCodes())
+    return list(_DEMOTABLE)

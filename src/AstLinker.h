@@ -44,6 +44,8 @@ public:
         const std::vector<ast::IGlobalScope *>  &scopes,
         bool                                    own_scopes) override;
 
+    virtual void setExtensions(LangExtensions *ext) override { m_lang_ext = ext; }
+
     virtual ast::IRootSymbolScope *linkOverlay(
         IMarkerListener                         *marker_l,
         ast::IRootSymbolScope                   *base_symtab,
@@ -67,6 +69,7 @@ private:
     dmgr::IDebugMgr                             *m_dmgr;
     IFactory                                    *m_factory;
     ast::IFactory                               *m_ast_factory;
+    LangExtensions                              *m_lang_ext = 0;
     ast::IGlobalScope                           *m_file;
     std::vector<std::unordered_set<int32_t>>    m_inbound_refs;
     std::vector<std::unordered_set<int32_t>>    m_outbound_refs;

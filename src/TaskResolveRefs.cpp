@@ -22,6 +22,9 @@
 #include <functional>
 #include "dmgr/impl/DebugMacros.h"
 #include "CoreLibraryLookup.h"
+#include "LangExtensions.h"
+#include "pssp/impl/TaskGetSymbolRefPathKind.h"
+#include "NameLookup.h"
 #include "TaskCheckCallArgs.h"
 #include "TaskExprTypeCat.h"
 #include "TaskCompareTypeRefs.h"
@@ -2075,8 +2078,28 @@ void TaskResolveRefs::visitExprBin(ast::IExprBin *i) {
     // Q2, which read `==` both ways after Ex. 272's prose). An unqualified
     // item on the left is found only by the fallback, which reports it.
     i->getLhs()->accept(m_this);
-    visitExpecting(i->getRhs(), (takesExpected(i->getRhs()))
-        ? type_of.enumOf(i->getLhs()) : 0);
+    ast::ISymbolEnumScope *expected = (takesExpected(i->getRhs()))
+        ? type_of.enumOf(i->getLhs()) : 0;
+    if (!expected && bareName(i->getRhs()) && isDeferred(i->getLhs())) {
+        // The left's type is not bound yet (`c.a.st == RANDOMIZED`, with
+        // `a`'s struct declared later): decide at the end, as for an
+        // argument whose formal is not bound (m_pending_formal).
+        m_pending_lhs[i->getRhs()] = i->getLhs();
+        i->getRhs()->accept(m_this);
+        m_pending_lhs.erase(i->getRhs());
+        return;
+    }
+    visitExpecting(i->getRhs(), expected);
+}
+
+bool TaskResolveRefs::isDeferred(ast::IExpr *e) const {
+    for (std::vector<DeferredRefPath>::const_iterator
+        it=m_deferred.begin(); it!=m_deferred.end(); it++) {
+        if (it->ref == e) {
+            return true;
+        }
+    }
+    return false;
 }
 
 void TaskResolveRefs::visitExprIn(ast::IExprIn *i) {
@@ -2318,6 +2341,22 @@ void TaskResolveRefs::reportEnumItemFallback(
         return;
     }
 
+    std::unordered_map<ast::IExpr *, ast::IExpr *>::const_iterator
+        l_it = (m_pending_lhs.empty()) ? m_pending_lhs.end() : m_pending_lhs.find(ref);
+    if (l_it != m_pending_lhs.end()) {
+        // The left operand is bound by the end of resolution: if it is of
+        // the item's own enum, step a finds the same item.
+        ResolveContext *ctxt = m_ctxt;
+        ast::IExpr *lhs = l_it->second;
+        ctxt->addPostResolveAction([ctxt, id, e, lhs]() {
+            ast::ISymbolEnumScope *l_e = ExprTypeOf(ctxt).enumOf(lhs);
+            if (l_e != e) {
+                warnEnumItemFallback(ctxt, id, e, l_e);
+            }
+        });
+        return;
+    }
+
     std::unordered_map<ast::IExpr *, ast::IFunctionParamDecl *>::const_iterator
         it = (m_pending_formal.empty()) ? m_pending_formal.end() : m_pending_formal.find(ref);
     if (it == m_pending_formal.end()) {
@@ -2510,6 +2549,14 @@ void TaskResolveRefs::resolveDeferred() {
     if (work.empty()) {
         return;
     }
+    // Every type is bound now: give the iterators that waited for one their
+    // element type, so the paths through them below resolve.
+    std::unordered_map<ast::IScopeChild *, std::function<void()>> iters;
+    iters.swap(m_untyped_iters);
+    for (std::unordered_map<ast::IScopeChild *, std::function<void()>>::iterator
+        it=iters.begin(); it!=iters.end(); it++) {
+        it->second();
+    }
     DEBUG_ENTER("resolveDeferred %d", work.size());
     m_retrying = true;
     // The walk revisits what it reached the first time; only what it did not
@@ -2700,6 +2747,19 @@ void TaskResolveRefs::resolveExprRefPathContext(ast::IExprRefPathContext *i) {
         return;
     }
 
+    // A call names the function an action type of its name stands beside
+    // (extension 'action-function-same-name'): the lookup found the action.
+    if (i->getHier_id()->getElems().at(0)->getParams() && target->getPath().size()) {
+        int32_t idx = -1;
+        ast::ISymbolFunctionScope *fn = NameLookup::functionBeside(
+            TaskResolveSymbolPathRef(m_ctxt->getDebugMgr(), m_ctxt->root(),
+                m_ctxt->inlineCtxt()).resolve(target), &idx);
+        if (fn) {
+            target->getPath().back() = {
+                TaskGetSymbolRefPathKind(m_ctxt->getDebugMgr()).get(fn), idx};
+        }
+    }
+
     // Set root reference. Guarded against the already-resolved case above:
     // setTarget owns what it is given, so handing it back the pointer it
     // already holds would free it and leave the node dangling.
@@ -2829,6 +2889,12 @@ void TaskResolveRefs::resolveExprRefPathContext(ast::IExprRefPathContext *i) {
             // runs -- suppressing the composite-scope message without also
             // making the call reported nothing at all.
             checkCallArity(i->getHier_id()->getElems().at(0).get(), target_c);
+        } else if (target_c && m_untyped_iters.count(target_c)
+                && deferUntilTypesBound(i)) {
+            // `it.x` on a loop iterator whose collection's element type is
+            // not bound yet: typed again before the retry (resolveDeferred).
+            DEBUG("Root %s: iterator not typed yet; deferred",
+                i->getHier_id()->getElems().at(0)->getId()->getId().c_str());
         } else if (target_c && isPendingHandleTraversal(target_c)
                 && deferUntilTypesBound(i)) {
             // `T.x` on `T: a;` (C-N4), written before the activity: `T`
@@ -3192,6 +3258,16 @@ void TaskResolveRefs::resolveExprRefPathContext(ast::IExprRefPathContext *i) {
                 break;
             }
 
+            if (elem->getParams()) {
+                // `comp.f(1)` beside an action `f`, as for the root above.
+                int32_t idx = -1;
+                if (ast::ISymbolFunctionScope *fn =
+                        NameLookup::functionBeside(res.sym, &idx)) {
+                    res.sym = fn;
+                    res.idx = idx;
+                }
+            }
+
             elem->setTarget(res.idx);
             elem->setSuper(res.super_idx);
             elem->getId()->setDecl(res.sym);
@@ -3458,13 +3534,17 @@ void TaskResolveRefs::checkReplicateLabels(ast::IScopeChild *c) {
         label = r->getIt_label();
     }
     if (label && label->getId() != "") {
+        // Accepted by 'replicate-labels': the body is a level of its own
+        // either way (TaskBuildSymbolTree::addLabelArray), so a reference
+        // inside the copy finds the label.
         m_ctxt->addMarker(
             MarkerSeverityE::Error,
             label->getLocation(),
-            "label '%s' inside a replicate needs an iteration label on the "
-            "replicate (replicate (N) R[]: ...): each copy would declare '%s' "
-            "(LRM 11.5.1.1 f, 11.8.2)",
-            label->getId().c_str(), label->getId().c_str());
+            "label '" + label->getId() + "' inside a replicate needs an "
+            "iteration label on the replicate (replicate (N) R[]: ...): each "
+            "copy would declare '" + label->getId() + "' (LRM 11.5.1.1 f, 11.8.2)",
+            {},
+            "PSS153");
     }
     if (r) {
         return;
@@ -4089,12 +4169,17 @@ namespace {
 class ExprRefCollector : public ast::VisitorBase {
 public:
     std::vector<std::pair<ast::IExprId *, ast::ISymbolRefPath *>> refs;
+    /** The references written as one bare name, `X`. */
+    std::set<ast::IExprId *> bare;
 
     virtual void visitExprRefPathContext(ast::IExprRefPathContext *r) override {
         if (r->getTarget() && r->getHier_id()
                 && r->getHier_id()->getElems().size()) {
             refs.push_back({
                 r->getHier_id()->getElems().at(0)->getId(), r->getTarget()});
+            if (r->getHier_id()->getElems().size() == 1 && !r->getIs_super()) {
+                bare.insert(r->getHier_id()->getElems().at(0)->getId());
+            }
         }
         ast::VisitorBase::visitExprRefPathContext(r);
     }
@@ -4179,6 +4264,37 @@ std::string TaskResolveRefs::declSite(
  * outer declaration for the use to fall back to. Across files, the file
  * order applies (decision Q8), as it does for `compile if`.
  */
+bool TaskResolveRefs::initFromOuter(
+        ast::IField             *i,
+        ast::IExprId            *use,
+        ast::ISymbolRefPath     *path) {
+    // The constant the name would mean were `i` not declared yet.
+    m_ctxt->pushQuiet();
+    ast::ISymbolRefPathUP outer(NameLookup(m_ctxt).skipping(i).lookupFirst(use));
+    m_ctxt->popQuiet();
+    ast::IScopeChild *t = (outer) ? constTarget(outer.get()) : 0;
+    if (!t || t == i) {
+        return false;
+    }
+    std::vector<std::pair<ast::Location, std::string>> related = {
+        {TaskResolveRootRef::declLocation(t), "the outer constant"}};
+    m_ctxt->addMarker(
+        MarkerSeverityE::Error,
+        use->getLocation(),
+        "constant '" + use->getId() + "' initializes from itself, hiding "
+            "the outer one (18.2)",
+        related,
+        "PSS160");
+    // Accepted where the marker is no longer an error: the reference names
+    // the outer constant, as the originating tool reads it.
+    if (m_ctxt->langExtensions()
+            && m_ctxt->langExtensions()->isEnabled("const-init-outer", use->getLocation())) {
+        path->getPath() = outer->getPath();
+        use->setDecl(t);
+    }
+    return true;
+}
+
 void TaskResolveRefs::checkConstInitRefs(ast::IField *i) {
     ExprRefCollector c;
     i->getInit()->accept(&c);
@@ -4193,7 +4309,9 @@ void TaskResolveRefs::checkConstInitRefs(ast::IField *i) {
         const ast::Location &use = it->first->getLocation();
         const char *kind = (NodeKind::cast<ast::IEnumItem>(t))?"enum item":"constant";
 
-        if (t == i) {
+        if (t == i && c.bare.count(it->first) && initFromOuter(i, it->first, it->second)) {
+            continue;
+        } else if (t == i) {
             m_ctxt->addMarker(
                 MarkerSeverityE::Error,
                 use,
@@ -4389,6 +4507,12 @@ void TaskResolveRefs::typeLoopIterator(
         // Not owned: the type belongs to the collection's specialized
         // parameter list, which outlives the loop that borrows it.
         var->setDatatype(elem_t, false);
+    } else if (coll && !m_retrying) {
+        // The collection's type is not bound yet (a field of a struct
+        // declared after this loop): try again once every type is.
+        m_untyped_iters[var] = [this, loop, it_id, coll_ref]() {
+            typeLoopIterator(loop, it_id, coll_ref);
+        };
     }
 }
 
@@ -4445,6 +4569,11 @@ void TaskResolveRefs::typeConstraintIterator(ast::IConstraintStmtForeach *i) {
             it->getName()->getId().c_str());
         // Not owned, as for a procedural loop's iterator.
         it->setType(elem_t, false);
+    } else if (coll && !m_retrying) {
+        // As in typeLoopIterator.
+        m_untyped_iters[it] = [this, i]() {
+            typeConstraintIterator(i);
+        };
     }
 }
 
@@ -5606,9 +5735,9 @@ void TaskResolveRefs::checkVoidCallUse(
         elem->getId()->getId().c_str());
 }
 
-void TaskResolveRefs::checkDeclarationConsistency(ast::ISymbolFunctionScope *i) {
+bool TaskResolveRefs::checkDeclarationConsistency(ast::ISymbolFunctionScope *i) {
     if (i->getPrototypes().size() < 2) {
-        return;
+        return false;
     }
 
     // Compared against the *first* prototype rather than pairwise, because
@@ -5622,18 +5751,69 @@ void TaskResolveRefs::checkDeclarationConsistency(ast::ISymbolFunctionScope *i) 
     TaskCompareTypeRefs comp(m_ctxt->getFactory(), m_ctxt->root());
 
     if (checkPlatformConsistency(i)) {
-        return;
+        return true;
     }
 
     for (uint32_t idx=1; idx<i->getPrototypes().size(); idx++) {
         ast::IFunctionPrototype *p = i->getPrototypes().at(idx);
 
         if (checkReturnTypeConsistency(base, p, comp)) {
-            return;
+            return true;
         }
         if (checkParamListConsistency(base, p, comp)) {
-            return;
+            return true;
         }
+    }
+    return false;
+}
+
+void TaskResolveRefs::reportRepeatImports(ast::ISymbolFunctionScope *i) {
+    bool any = false;
+    for (std::vector<ast::IFunctionPrototype *>::const_iterator
+        it=i->getPrototypes().begin(); it!=i->getPrototypes().end(); it++) {
+        any |= m_ctxt->isRepeatImport(*it);
+    }
+    if (!any) {
+        checkDeclarationConsistency(i);
+        return;
+    }
+    // A repeat that disagrees with the first is a second import: reported
+    // as one, and the disagreement too, as before there was PSS158.
+    m_ctxt->pushQuiet();
+    bool differ = checkDeclarationConsistency(i);
+    m_ctxt->popQuiet();
+    for (std::vector<ast::IFunctionPrototype *>::const_iterator
+        it=i->getPrototypes().begin();
+        it!=i->getPrototypes().end(); it++) {
+        if (!m_ctxt->isRepeatImport(*it)) {
+            continue;
+        }
+        // The first declaration is the one every pass takes as the
+        // function's (checkDeclarationConsistency).
+        std::vector<std::pair<ast::Location, std::string>> related;
+        if (i->getPrototypes().front() != *it) {
+            related.push_back({
+                i->getPrototypes().front()->getName()->getLocation(),
+                "first declared here"});
+        }
+        if (differ) {
+            m_ctxt->addMarker(
+                MarkerSeverityE::Error,
+                (*it)->getName()->getLocation(),
+                "function '" + i->getName() + "' is already imported",
+                related);
+            continue;
+        }
+        m_ctxt->addMarker(
+            MarkerSeverityE::Error,
+            (*it)->getName()->getLocation(),
+            "function '" + i->getName() + "' is imported again, the same "
+            "as before; delete the repeat",
+            related,
+            "PSS158");
+    }
+    if (differ) {
+        checkDeclarationConsistency(i);
     }
 }
 
@@ -5717,24 +5897,33 @@ bool TaskResolveRefs::checkParamListConsistency(
         ast::IFunctionPrototype     *base,
         ast::IFunctionPrototype     *p,
         TaskCompareTypeRefs         &comp,
-        const std::string           &who_in) {
+        const std::string           &who_in,
+        bool                        p_first,
+        bool                        prefix) {
     const std::string who = (who_in.size()) ? who_in
         : "declarations of '" + p->getName()->getId() + "'";
     ast::Location loc = p->getName()->getLocation();
 
-    if (base->getParameters().size() != p->getParameters().size()) {
+    // With `prefix`, `p` may stop short of `base` (PSS162, already reported):
+    // only the parameters it declares are compared.
+    if (prefix && p->getParameters().size() < base->getParameters().size()) {
+        // Compared below, up to p's count.
+    } else if (base->getParameters().size() != p->getParameters().size()) {
+        // The counts in the order `who` names the two.
+        uint32_t n_base = (uint32_t)base->getParameters().size();
+        uint32_t n_p = (uint32_t)p->getParameters().size();
         m_ctxt->addMarker(
             MarkerSeverityE::Error,
             loc,
             "%s disagree about the number of parameters "
             "(%u and %u)",
             who.c_str(),
-            (uint32_t)base->getParameters().size(),
-            (uint32_t)p->getParameters().size());
+            (p_first) ? n_p : n_base,
+            (p_first) ? n_base : n_p);
         return true;
     }
 
-    for (uint32_t idx=0; idx<base->getParameters().size(); idx++) {
+    for (uint32_t idx=0; idx<p->getParameters().size(); idx++) {
         ast::IFunctionParamDecl *b = base->getParameters().at(idx).get();
         ast::IFunctionParamDecl *q = p->getParameters().at(idx).get();
 
@@ -5891,8 +6080,39 @@ void TaskResolveRefs::checkOverride(ast::ISymbolFunctionScope *i) {
 
     std::string who = "'" + der_name + "' and the '" + base_name + "' it overrides";
     TaskCompareTypeRefs cmp(m_ctxt->getFactory(), m_ctxt->root());
+
+    // An override that leaves out the base's trailing defaulted parameters,
+    // as PSS 2.x-era code overriding a 3.x library function does
+    // (`read32(hndl)` for `read32(hndl, mem_access_desc_s d = {})`): PSS162,
+    // which 'override-fewer-params' accepts. The parameters it keeps are
+    // compared as usual.
+    bool prefix = false;
+    size_t n_der = der->getParameters().size();
+    size_t n_base = base->getParameters().size();
+    if (n_der < n_base) {
+        bool all_dflt = true;
+        for (size_t idx=n_der; idx<n_base; idx++) {
+            all_dflt &= (base->getParameters().at(idx)->getDflt() != 0);
+        }
+        if (all_dflt) {
+            prefix = true;
+            std::vector<std::pair<ast::Location, std::string>> related = {
+                {base->getName()->getLocation(), "the overridden declaration"}};
+            char buf[64];
+            snprintf(buf, sizeof(buf), " leaves out %u defaulted parameter%s",
+                (uint32_t)(n_base - n_der), (n_base - n_der == 1) ? "" : "s");
+            m_ctxt->addMarker(
+                MarkerSeverityE::Error,
+                der->getName()->getLocation(),
+                "'" + der_name + "'" + buf + " of the '" + base_name
+                    + "' it overrides (20.2)",
+                related,
+                "PSS162");
+        }
+    }
+
     if (checkReturnTypeConsistency(base, der, cmp, who)
-            || checkParamListConsistency(base, der, cmp, who)) {
+            || checkParamListConsistency(base, der, cmp, who, true, prefix)) {
         return;
     }
 
@@ -6003,7 +6223,7 @@ void TaskResolveRefs::visitSymbolFunctionScope(ast::ISymbolFunctionScope *i) {
         (*it)->accept(m_this);
     }
 
-    checkDeclarationConsistency(i);
+    reportRepeatImports(i);
     checkOverride(i);
 
 //    if (i->getBody()) {
@@ -6825,7 +7045,7 @@ void TaskResolveRefs::visitDataTypeUserDefined(ast::IDataTypeUserDefined *i) {
         DEBUG_LEAVE("visitDataTypeUserDefined");
         return;
     }
-    ast::ISymbolRefPath *target = TaskResolveRef(m_ctxt).resolve(i->getType_id());
+    ast::ISymbolRefPath *target = TaskResolveRef(m_ctxt).typesOnly().resolve(i->getType_id());
 
     if (target) {
         DEBUG("Success");

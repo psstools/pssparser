@@ -47,6 +47,7 @@ Key Features
    cli
    lint
    waivers
+   extensions
    source_tools
    refs
    doc_comments

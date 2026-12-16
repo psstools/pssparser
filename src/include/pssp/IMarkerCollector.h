@@ -21,6 +21,8 @@
 #pragma once
 #include <cstdint>
 #include <memory>
+#include <string>
+#include <vector>
 #include "pssp/IMarkerListener.h"
 
 namespace pssp {
@@ -41,6 +43,19 @@ public:
 	virtual void setMaxErrors(int32_t max) = 0;
 
 	virtual bool maxErrorsExceeded() const = 0;
+
+	/**
+	 * Report every marker with ID `code` at `sev` from now on. Only a
+	 * *demotable* error (isDemotableCode) may be overridden, and only to a
+	 * lower severity: the override is applied before the marker is counted,
+	 * so the build goes on as it would for a warning, and that is safe only
+	 * for an error whose construct the builder builds anyway. Returns false,
+	 * changing nothing, for any other code or for `Error`.
+	 */
+	virtual bool setSeverityOverride(const std::string &code, MarkerSeverityE sev) = 0;
+
+	/** The codes setSeverityOverride accepts. */
+	virtual const std::vector<std::string> &demotableCodes() const = 0;
 
 };
 

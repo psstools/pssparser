@@ -161,6 +161,25 @@ def cmd_parse(
 
     parser = Parser()
     parser.set_max_errors(max_errors)
+    # `[severity] PSS151 = "warning"`: a demotable error is demoted in the
+    # core, before it is counted, or the file would not build at all. "off"
+    # is demoted to a warning here and dropped by the severity map later.
+    if config is not None:
+        for code in parser.demotable_codes():
+            sev = (config.severity or {}).get(code)
+            if sev in ("warning", "info", "hint"):
+                parser.set_severity(code, sev)
+            elif sev == "off":
+                parser.set_severity(code, "warning")
+    # Language extensions (docs/extensions.rst): everywhere, then per path,
+    # the globs relative to the configuration's directory.
+    if config is not None:
+        # getattr: callers outside the CLI pass stand-in config objects.
+        for name in getattr(config, "language_extensions", ()):
+            parser.enable_extension(name)
+        for ov in getattr(config, "language_overrides", ()):
+            for name in ov.get("extensions") or []:
+                parser.enable_extension(name, ov["files"], base_dir=config.base_dir)
     linked_root = None
     extra_timings: dict = {}
     # What the waiver pass may rely on: whether the AST exists (annotation

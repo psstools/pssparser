@@ -27,8 +27,48 @@
 #include "pssp/impl/InternalError.h"
 #include "Marker.h"
 #include "ParserSession.h"
+#include "MarkerCollector.h"
+#include "lint/catalog/Catalog.h"
 
 namespace pssp {
+
+namespace {
+
+/**
+ * The builder's listener during a parse: passes every marker on, except an
+ * error that a parse-level extension accepts (LangExtensions::accepting),
+ * which it holds for the session to relax once the unit's enabling forms
+ * are known.
+ */
+class HoldAccepted : public IMarkerListener {
+public:
+    HoldAccepted(IMarkerListener *next) : m_next(next) { }
+
+    virtual void marker(const IMarker *m) override {
+        const std::string code = m->id().empty()
+            ? lint::catalog::codeFor(m->msg()) : m->id();
+        if (m->severity() == MarkerSeverityE::Error && LangExtensions::accepting(code)) {
+            m_held.push_back(IMarkerUP(m->clone()));
+        } else {
+            m_next->marker(m);
+        }
+    }
+
+    virtual bool hasSeverity(MarkerSeverityE s) override {
+        if (s == MarkerSeverityE::Error && !m_held.empty()) {
+            return true;
+        }
+        return m_next->hasSeverity(s);
+    }
+
+    const std::vector<IMarkerUP> &held() const { return m_held; }
+
+private:
+    IMarkerListener             *m_next;
+    std::vector<IMarkerUP>      m_held;
+};
+
+}
 
 ParserSession::ParserSession(IFactory *factory) :
         m_factory(factory), m_ast_factory(factory->getAstFactory()) {
@@ -46,9 +86,61 @@ ParserSession::~ParserSession() {
     delete m_builder;
 }
 
+bool ParserSession::setSeverityOverride(const std::string &code, MarkerSeverityE sev) {
+    if (!MarkerCollector::isDemotable(code) || sev == MarkerSeverityE::Error) {
+        return false;
+    }
+    m_sev_override[code] = sev;
+    // A link-level form is built only where its extension is enabled: the
+    // linker decides by it (an action and a function of one name are both
+    // kept). Demoting the code accepts the form, so it enables the
+    // extension everywhere; a parse-level form is built either way.
+    if (const ExtDef *d = LangExtensions::accepting(code)) {
+        if (d->layer != 'P') {
+            m_ext.enable(d->name);
+        }
+    }
+    return true;
+}
+
+const std::vector<std::string> &ParserSession::demotableCodes() const {
+    return MarkerCollector::demotable();
+}
+
+std::string ParserSession::extensionsJson() const {
+    auto q = [](const std::string &v) {
+        std::string out = "\"";
+        for (char c : v) {
+            if (c == '"' || c == '\\') {
+                out += '\\';
+            }
+            out += c;
+        }
+        return out + "\"";
+    };
+    std::string out = "[";
+    bool first = true;
+    for (const ExtDef &d : LangExtensions::catalogue()) {
+        out += first ? "" : ",";
+        first = false;
+        out += "{\"name\":" + q(d.name);
+        out += ",\"report\":" + q(d.report == ExtReport::Lax ? "warning" : "note");
+        out += ",\"layer\":" + q(d.layer == 'P' ? "parse" : d.layer == 'L' ? "link" : "semantics");
+        out += ",\"codes\":[";
+        for (size_t i = 0; i < d.codes.size(); i++) {
+            out += (i ? "," : "") + q(d.codes[i]);
+        }
+        out += "],\"summary\":" + q(d.summary) + "}";
+    }
+    return out + "]";
+}
+
 void ParserSession::beginCall() {
     m_collector.reset(m_factory->mkMarkerCollector());
     m_collector->setMaxErrors(m_max_errors);
+    for (const auto &o : m_sev_override) {
+        m_collector->setSeverityOverride(o.first, o.second);
+    }
     m_absorbed = 0;
     m_call_markers.clear();
 }
@@ -79,6 +171,10 @@ bool ParserSession::parseSource(
     m_names[fileid] = name;
     ast::IGlobalScope *unit = m_ast_factory->mkGlobalScope(fileid);
 
+    // An error a parse-level extension accepts is held until the unit's
+    // enabling forms are known, which is after the parse.
+    HoldAccepted hold(m_collector.get());
+    m_builder->setMarkerListener(&hold);
     try {
         std::istringstream in(text);
         m_builder->build(unit, &in);
@@ -87,10 +183,22 @@ bool ParserSession::parseSource(
     } catch (...) {
         internalError("while parsing", "unknown exception", fileid);
     }
+    m_builder->setMarkerListener(m_collector.get());
+
+    try {
+        m_ext.addUnit(fileid, name, text, unit, m_collector.get());
+    } catch (const std::exception &e) {
+        internalError("while reading extension forms", e.what(), fileid);
+    }
+    for (const IMarkerUP &m : hold.held()) {
+        m_ext.relax(m.get());
+        m_collector->marker(m.get());
+    }
 
     absorbMarkers();
 
     if (m_collector->hasSeverity(MarkerSeverityE::Error)) {
+        m_ext.dropUnit(fileid);
         // The failed unit does not join m_units and does not consume its
         // fileid. Freeing it is safe: the builder registers a unit as part of
         // its compile-time environment only when the unit parsed without
@@ -110,12 +218,15 @@ bool ParserSession::link() {
     ast::IRootSymbolScope *root = 0;
     try {
         ILinkerUP linker(m_factory->mkAstLinker());
+        linker->setExtensions(&m_ext);
         root = linker->link(m_collector.get(), m_units);
     } catch (const std::exception &e) {
         internalError("while linking", e.what(), -1);
     } catch (...) {
         internalError("while linking", "unknown exception", -1);
     }
+    // Every use is known now: report the enabling forms none reached.
+    m_ext.reportUnused(m_collector.get());
 
     // Resolved while m_names still holds the fileids the link saw.
     absorbMarkers();

@@ -22,6 +22,7 @@
 #include "pssp/impl/TaskResolveSymbolPathRef.h"
 #include "AstSymbolTableIterator.h"
 #include "ResolveContext.h"
+#include "LangExtensions.h"
 #include "MarkerLocationRecorder.h"
 
 
@@ -102,6 +103,13 @@ void ResolveContext::addMarker(
     for (std::vector<std::pair<ast::Location, std::string>>::const_iterator
         it=related.begin(); it!=related.end(); it++) {
         marker->addRelated(it->first, it->second);
+    }
+    // An error a language extension accepts, by its code: a warning or a
+    // note where the extension is enabled, else naming it. Only a coded
+    // marker: finding a code from the message is a catalogue match.
+    if (m_lang_ext && !id.empty() && severity == MarkerSeverityE::Error) {
+        m_lang_ext->relax(marker.get());
+        severity = marker->severity();
     }
     m_marker_l->marker(marker.get());
 

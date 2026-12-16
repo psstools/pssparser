@@ -18,6 +18,17 @@ enum class MarkerSeverityE {
 	NumLevels
 };
 
+/** `sev` from its name in the bindings' string form: "error", "warning",
+ * "info" or "hint". Returns false, leaving `sev`, for any other name. */
+inline bool markerSeverityFromName(const std::string &name, MarkerSeverityE &sev) {
+	if (name == "error") { sev = MarkerSeverityE::Error; }
+	else if (name == "warning") { sev = MarkerSeverityE::Warn; }
+	else if (name == "info") { sev = MarkerSeverityE::Info; }
+	else if (name == "hint") { sev = MarkerSeverityE::Hint; }
+	else { return false; }
+	return true;
+}
+
 struct MarkerRelation {
     ast::Location   loc;
     std::string     label;

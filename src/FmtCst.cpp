@@ -23,6 +23,7 @@
 #include "antlr4-runtime.h"
 #include "PSSLexer.h"
 #include "PSSParser.h"
+#include "ConstraintRecovery.h"
 
 namespace pssp {
 
@@ -206,6 +207,9 @@ FmtCst::FmtCst(std::istream *in) : m_num_syntax_errors(0) {
     tokens.fill();
 
     PSSParser parser(&tokens);
+    // The same prediction the AST builder uses, so a syntax error is
+    // recovered from at the same place and the tree has the same shape.
+    installConstraintRecovery(parser);
     CountingErrorListener errors;
     parser.removeErrorListeners();
     parser.addErrorListener(&errors);

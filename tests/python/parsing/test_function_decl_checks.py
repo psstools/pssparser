@@ -80,13 +80,19 @@ component pss_top { der_c d; }
 @pytest.mark.parametrize("decl", [
     "target function int f(int x, int y = 2) { return x; }",          # const
     "target function int f(const int x, int y = 5) { return x; }",    # default
-    "target function int f(const int x) { return x; }",               # arity
+    "target function int f() { return 0; }",                          # arity
     "target function bit[8] f(const int x, int y = 2) { return 0; }", # return
     "static function int f(const int x, int y = 2) { return x; }",    # static shadow
     "pure function int f(const int x, int y = 2) { return x; }",      # made pure
 ])
 def test_an_illegal_override(decl):
     assert codes(BASE % decl) == [(6, "PSS009")]
+
+
+def test_an_override_leaving_out_a_defaulted_parameter_is_pss162():
+    """'override-fewer-params' accepts it (test_override_fewer_params_ext.py)."""
+    decl = "target function int f(const int x) { return x; }"
+    assert codes(BASE % decl) == [(6, "PSS162")]
 
 
 @pytest.mark.parametrize("decl", [

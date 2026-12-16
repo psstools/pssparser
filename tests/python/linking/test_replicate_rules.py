@@ -27,7 +27,8 @@ component pss_top {
 def label_msg(l):
     return ("label '%s' inside a replicate needs an iteration label on the "
             "replicate (replicate (N) R[]: ...): each copy would declare '%s' "
-            "(LRM 11.5.1.1 f, 11.8.2)" % (l, l))
+            "(LRM 11.5.1.1 f, 11.8.2); extension 'replicate-labels' accepts it"
+            % (l, l))
 
 
 def handle_msg(h):

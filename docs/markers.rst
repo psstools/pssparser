@@ -1269,6 +1269,250 @@ LRM 7.13: an annotation's parameter list initializes the fields of the annotatio
 
 The width check applies to an integer literal, negated or not; one that fits the field as either signed or unsigned (``bit[8] m = -1``) is accepted.  A field the annotation leaves unset is LINT411, a warning.
 
+PSS151
+~~~~~~
+
+**Severity:** error
+
+Last constraint or statement of a block has no ';' (demotable)
+
+B.14: ``expression_constraint_item ::= expression ;``; B.7 ends an assignment, call, ``return``, data declaration, ``break``, ``continue`` and ``yield`` with ``;`` too.  The last of these before a block's closing brace is written with no ``;``.  Some tools accept this, and models written for them omit it, most often in an inline ``with`` block or a one-statement ``if`` body.
+
+Messages, at the ``}``:
+
+* ``missing ';' after the last constraint, before '}'``
+* ``missing ';' after the last statement, before '}'``
+
+Before::
+
+    do A with { a == 1; b == 2 };
+    if (c) { x = 1 }
+
+After::
+
+    do A with { a == 1; b == 2; };
+    if (c) { x = 1; }
+
+The extension ``semicolon-optional`` accepts it, as a warning (:doc:`extensions`).  Unlike other errors, this one may be **demoted**: pssparser builds the item exactly as if the ``;`` were there, so the model is sound either way.  ``[severity] PSS151 = "warning"`` in the configuration (or ``"off"``), or ``Parser.set_severity("PSS151", "warning")`` in the Python API, reports it at that severity and lets the model link.
+
+Only a plain expression constraint, and only as the last item of a ``{ }`` block: of a constraint declaration, ``with``, ``if``/``else``, ``foreach``, ``forall`` or ``->``; and only one of the statements above, directly before a ``}``.  A missing ``;`` anywhere else (``with a < 5`` with no braces, too), or after ``soft``, ``unique``, ``dist`` or ``default``, is a syntax error, which cannot be demoted.
+
+PSS152
+~~~~~~
+
+**Severity:** error
+
+Replicate count is not a non-negative integer
+
+11.5.1.1 a: a ``replicate`` count "shall be a positive integer expression (int or bit)".  An enum, ``bool`` or other non-integer count is refused, and so is a count that folds to a negative constant.  Only literals and ``const`` fields fold; a count of 0 replicates nothing and is accepted.  Messages:
+
+* ``replicate count must be an integer expression (int or bit) (LRM 11.5.1.1 a); this one is e_t``
+* ``replicate count is -2; it must not be negative (LRM 11.5.1.1 a)``
+
+PSS153
+~~~~~~
+
+**Severity:** error
+
+Label under a replicate with no label array (demotable)
+
+11.5.1.1 f: "Labels may be used to name sub-activities inside the scope of a replicate statement only if the label_identifier is specified."  Each copy of the body would declare the label again (11.8.2).  Give the replicate a label array, ``replicate (N) R[]: { p: do P; }``, and reach a copy's label as ``R[k].p``.
+
+Message: ``label 'p' inside a replicate needs an iteration label on the replicate (replicate (N) R[]: ...): each copy would declare 'p' (LRM 11.5.1.1 f, 11.8.2)``
+
+Some tools accept the labels, one set per copy, and models written for them reference a label within the body (``bind p.out c.in``).  pssparser resolves such a reference in the copy either way, as it would under a label array, so the error is reported once per label and not again at each use.  It may be **demoted** (``[severity] PSS153``), and the extension ``replicate-labels`` accepts it, as a warning (:doc:`extensions`).
+
+PSS154
+~~~~~~
+
+**Severity:** error
+
+Replicate traverses a handle declared outside it
+
+11.5.1.1 g: traversing a named action handle declared outside a replicate "shall not result in multiple traversal" when the replicate is expanded.  Declare the handle inside the replicate, or traverse an element of a handle array indexed by the replicate index (``h[i]``).
+
+Message: ``handle 'p0' is declared outside this replicate and would be traversed once per copy (LRM 11.5.1.1 g); declare it inside the replicate, or index a handle array by the replicate index``
+
+PSS155
+~~~~~~
+
+**Severity:** error
+
+C-style do-while loop (demotable)
+
+B.7: PSS writes a bottom-tested loop ``repeat procedural_stmt while ( expression ) ;``.  Some tools accept C's spelling, ``do { ... } while (c);``, and models written for them use it.
+
+Message: ``'do { } while (c);' is C; PSS writes 'repeat { } while (c);'``, at the ``do``.
+
+Before::
+
+    do { k = k - 1; } while (k > 0);
+
+After::
+
+    repeat { k = k - 1; } while (k > 0);
+
+pssparser builds it exactly as the ``repeat`` form, so it may be **demoted** (``[severity] PSS155``), and the extension ``do-while`` accepts it, as a note (:doc:`extensions`).
+
+PSS156
+~~~~~~
+
+**Severity:** error
+
+';' between an if body and its else (demotable)
+
+B.7, B.14: an ``else`` follows the ``if``'s body directly.  A ``;`` after a ``{ }`` body is an empty statement (or constraint item) that ends the ``if``, so the ``else`` that follows belongs to nothing.  Some tools accept it and attach the ``else`` to the ``if``, and models written for them contain ``} ; else``.
+
+Message: ``';' before 'else' ends the 'if'; delete it``, at the ``;``.
+
+Before::
+
+    if (a > 10) { b == 1; };
+    else { b == 2; }
+
+After::
+
+    if (a > 10) { b == 1; }
+    else { b == 2; }
+
+pssparser builds the ``if``/``else`` either way, so it may be **demoted** (``[severity] PSS156``), and the extension ``semicolon-before-else`` accepts it, as a warning (:doc:`extensions`).  Procedural ``if`` and constraint ``if`` alike, ``else if`` included.
+
+PSS157
+~~~~~~
+
+**Severity:** error
+
+an action type and a function share a name (demotable)
+
+LRM 18.3: a name is declared once in a scope, and an action type and a function share the scope's one namespace.  Some tools keep them apart, taking ``do X``, ``action X``, ``extend action X`` and a label's ``: X`` as the action and ``X(...)`` as the function, and models written for them declare both.
+
+Message: ``function 'X' shares its name with an action in 'C'`` (or ``action 'X' shares its name with a function``), at the second declaration's name, with the first as a related location.
+
+Before::
+
+    action wait_idle { ... }
+    function void wait_idle(int unit = 0) { ... }
+
+After::
+
+    action wait_idle { ... }
+    function void wait_idle_fn(int unit = 0) { ... }
+
+The extension ``action-function-same-name`` accepts it, as a note (:doc:`extensions`): the action keeps the name, and a call ``X(...)`` (or ``comp.X(...)``) names the function.  Demoting it (``[severity] PSS157``) enables the extension in every file.  Without it, the second declaration is dropped, so a call of the function is reported as well.
+
+PSS158
+~~~~~~
+
+**Severity:** error
+
+a function imported again, the same way (demotable)
+
+LRM 20.2, 20.4: a function has at most one implementation, and an ``import`` is one.  A second ``import`` of the same function is a second implementation, even when it repeats the first word for word, as it does when a package is reopened in two files and each declares the import.
+
+Message: ``function 'f' is imported again, the same as before; delete the repeat``, at the second import, with the first declaration as a related location.  Reported only when the two declarations agree (return type, parameter types, directions and defaults, platform); one that disagrees is PSS003, "already imported".
+
+Before::
+
+    package host_if_pkg {
+        import solve static function int get_seed(string name);
+    }
+    package host_if_pkg {   // another file
+        import solve static function int get_seed(string name);
+    }
+
+After: one of the two imports.
+
+The repeat adds nothing, so it may be **demoted** (``[severity] PSS158``), and the extension ``duplicate-import`` accepts it, as a warning (:doc:`extensions`).
+
+PSS159
+~~~~~~
+
+**Severity:** error
+
+extend component pss_top with no pss_top declared (demotable)
+
+LRM 17.2: an ``extend`` adds to a type declared elsewhere.  Some tools supply an empty root component named ``pss_top`` when the model declares none, and models written for them only ever extend it.
+
+Message: ``'extend component pss_top' with no 'component pss_top' declared``, at the first such extension.
+
+Before::
+
+    extend component pss_top { worker_c w; }
+
+After::
+
+    component pss_top { }
+    extend component pss_top { worker_c w; }
+
+The extension ``implicit-pss-top`` accepts it, as a note (:doc:`extensions`), by declaring the empty component in the extension's file.  Demoting it (``[severity] PSS159``) enables the extension in every file.
+
+PSS160
+~~~~~~
+
+**Severity:** error
+
+a constant initialized from itself, hiding an outer one (demotable)
+
+LRM 18.2: a constant is in scope in its own initializer, so ``static const int N = N;`` in a type reads the constant being declared, not the outer ``N`` it hides.  Some tools read the outer one, and models written for them use the form to copy a global constant into a type.
+
+Message: ``constant 'N' initializes from itself, hiding the outer one (18.2)``, at the use, with the outer constant as a related location.  Without an outer constant of the name, the self-reference is PSS118.
+
+Before::
+
+    const int NUM_UNITS = 4;
+    struct cfg_s { static const int NUM_UNITS = NUM_UNITS; }
+
+After::
+
+    struct cfg_s { static const int NUM_UNITS = ::NUM_UNITS; }
+
+The extension ``const-init-outer`` accepts it, as a warning (:doc:`extensions`), and binds the name to the outer constant.  Demoting it (``[severity] PSS160``) enables the extension in every file.
+
+PSS161
+~~~~~~
+
+**Severity:** error
+
+a constraint named like a field (demotable)
+
+LRM 18.3: a named constraint is a member of its type, and member names are unique, so a constraint and a field of one name are two declarations of it.  Some tools keep constraint names apart, and models written for them name a constraint after the field it constrains.
+
+Message: ``constraint 'offset' has the name of a field in 'offsets_b' (18.3)``, at the second declaration's name.
+
+Before::
+
+    rand bit[32] offset[2];
+    constraint offset { offset[0] == 0x100; }
+
+After::
+
+    rand bit[32] offset[2];
+    constraint offset_c { offset[0] == 0x100; }
+
+The extension ``constraint-namespace`` accepts it, as a warning (:doc:`extensions`): the field keeps the name and the constraint applies, unnamed.  A ``dynamic`` constraint is not accepted: it is referenced by name.  Demoting it (``[severity] PSS161``) enables the extension in every file.
+
+PSS162
+~~~~~~
+
+**Severity:** error
+
+an override leaving out defaulted parameters (demotable)
+
+LRM 20.2: an instance function that overrides one of a base component keeps its signature, every parameter included.  PSS 3.x added a trailing defaulted parameter to some library functions (``mem_access_desc_s mem_access_desc = {}`` on ``executor_base_c::read32``), and models written for PSS 2.x override them with the old, shorter list.
+
+Message: ``'core_c::read32' leaves out 1 defaulted parameter of the 'executor_base_c::read32' it overrides (20.2)``, at the override's name, with the base declaration as a related location.  An override leaving out a parameter with no default still reports that the two disagree about the number of parameters.
+
+Before::
+
+    function bit[32] read32(addr_handle_t hndl) { return 0; }
+
+After::
+
+    function bit[32] read32(addr_handle_t hndl,
+            mem_access_desc_s mem_access_desc = {}) { return 0; }
+
+The extension ``override-fewer-params`` accepts it, as a warning (:doc:`extensions`): the parameters it declares are compared with the base's, and a call through the base passes the override only those.  Demoting it (``[severity] PSS162``) enables the extension in every file.
+
 LINT: core-emitted lint
 -----------------------
 
@@ -1665,6 +1909,28 @@ PSSP206
 A baseline entry matched fewer findings than it recorded
 
 The baseline records a finding that this run no longer reports: it was fixed, or the code changed enough to be a different finding.  The diagnostic points at the entry in the baseline file.  Rewrite the baseline with ``--write-baseline`` so that the finding cannot come back unnoticed.  It is reported only for an entry whose file was checked and whose rule ran, so checking a subset of the files, or turning a rule off, does not make entries stale.
+
+PSSP207
+~~~~~~~
+
+**Severity:** warning
+
+**Name:** ``unknown-extension``; **Tier:** tool
+
+An extension-enabling form names no known extension
+
+The ``id`` of an ``@pssp_ext_pkg::allow`` annotation, or a name in a ``// pssparser allow`` comment, is not an extension this pssparser implements (``pssparser --list-language-extensions``).  Usually a typo; the message suggests the nearest match.  The other names in the form still apply.
+
+PSSP208
+~~~~~~~
+
+**Severity:** warning
+
+**Name:** ``unused-extension``; **Tier:** tool
+
+An extension-enabling form accepted nothing
+
+An ``@pssp_ext_pkg::allow`` annotation or ``// pssparser allow`` comment covers no code that needed an extension it names.  Usually the code was rewritten in standard PSS: delete the form, so that it does not excuse new code.  Reported after the link, when every use is known; a parse with no link reports none.
 
 PSSP210
 ~~~~~~~

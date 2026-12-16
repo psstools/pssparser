@@ -624,7 +624,20 @@ procedural_sequence_block_stmt:
 // empty-statement alternative of procedural_stmt then consumed it, so
 // `int x = 1` followed by `int y = 2;` was a legal parse and reported nothing.
 procedural_data_declaration:
-	data_type procedural_data_instantiation (TOK_COMMA procedural_data_instantiation)* TOK_SEMICOLON
+	data_type procedural_data_instantiation (TOK_COMMA procedural_data_instantiation)* procedural_stmt_end
+	;
+
+// The ';' that ends a simple statement. Leaving it out before the block's
+// '}' is a compatibility form (PSS151, extension `semicolon-optional`): some
+// tools accept `if (c) { x = 1 }`. B.7 requires the ';', so the builder
+// reports an error, which a host may demote; the statement is built either
+// way. The predicate keeps the empty form to a '}' at the decision itself;
+// prediction elsewhere, which does not evaluate it, sees what it saw before
+// plus a statement that may end at '}'. Without the form, a missing ';' before
+// '}' was predicted through and reported as some other statement's error.
+procedural_stmt_end:
+	TOK_SEMICOLON
+	| {_input->LA(1) == PSSParser::TOK_RCBRACE}?
 	;
 
 // B.12: `identifier { array_dim } [ = expression ]`
@@ -634,15 +647,15 @@ procedural_data_instantiation:
 
 // TODO: does this assign function_call is part of expression"
 procedural_assignment_stmt:
-	ref_path assign_op expression TOK_SEMICOLON
+	ref_path assign_op expression procedural_stmt_end
 	;
 
 procedural_void_function_call_stmt:
-	( TOK_LPAREN TOK_VOID TOK_RPAREN )? function_call TOK_SEMICOLON
+	( TOK_LPAREN TOK_VOID TOK_RPAREN )? function_call procedural_stmt_end
 	;
 
 procedural_return_stmt:
-	TOK_RETURN expression? TOK_SEMICOLON
+	TOK_RETURN expression? procedural_stmt_end
 	;
 	
 procedural_repeat_stmt:
@@ -650,6 +663,10 @@ procedural_repeat_stmt:
 	    (is_repeat=TOK_REPEAT TOK_LPAREN (identifier TOK_COLON)? expression TOK_RPAREN procedural_stmt)
 	    | (is_repeat_while=TOK_REPEAT procedural_stmt TOK_WHILE TOK_LPAREN expression TOK_RPAREN TOK_SEMICOLON)
 	    | (is_while=TOK_WHILE TOK_LPAREN expression TOK_RPAREN procedural_stmt)
+	    // A compatibility form (PSS155, extension `do-while`): C's
+	    // `do { } while (c);`, built as `repeat { } while (c);`. `do` begins
+	    // no other procedural statement (a traversal is activity syntax).
+	    | (is_do_while=TOK_DO procedural_stmt TOK_WHILE TOK_LPAREN expression TOK_RPAREN TOK_SEMICOLON)
 	)
 	;
 
@@ -667,14 +684,20 @@ procedural_foreach_stmt:
 // The predicate keeps the final `else` from starting with `if`, which is
 // always a link. Without it both readings of `else if` stay viable to the
 // end of the chain, and prediction scans that far at every link.
+//
+// `stray` is a compatibility form (PSS156, extension `semicolon-before-else`):
+// a ';' between a body and its `else`, which some tools accept (`} ; else`).
+// Without it the ';' is an empty statement that ends the `if`, and the `else`
+// is an error. No standard parse has a ';' directly before `else`.
 procedural_if_else_stmt:
 	TOK_IF TOK_LPAREN expression TOK_RPAREN procedural_stmt
 	procedural_else_if_clause*
-	( {_input->LA(2) != PSSParser::TOK_IF}? TOK_ELSE procedural_stmt )?
+	( {_input->LA(_input->LA(1) == PSSParser::TOK_SEMICOLON ? 3 : 2) != PSSParser::TOK_IF}?
+	  stray=TOK_SEMICOLON? TOK_ELSE procedural_stmt )?
 	;
 
 procedural_else_if_clause:
-	TOK_ELSE TOK_IF TOK_LPAREN expression TOK_RPAREN procedural_stmt
+	stray=TOK_SEMICOLON? TOK_ELSE TOK_IF TOK_LPAREN expression TOK_RPAREN procedural_stmt
 	;
 	
 procedural_match_stmt:
@@ -687,15 +710,15 @@ procedural_match_choice:
 	;
 	
 procedural_break_stmt:
-	TOK_BREAK TOK_SEMICOLON
+	TOK_BREAK procedural_stmt_end
 	;
 
 procedural_continue_stmt:
-	TOK_CONTINUE TOK_SEMICOLON
+	TOK_CONTINUE procedural_stmt_end
 	;
 
 procedural_yield_stmt:
-    TOK_YIELD TOK_SEMICOLON
+    TOK_YIELD procedural_stmt_end
     ;
 
 procedural_randomization_stmt:
@@ -1452,15 +1475,37 @@ generic_constraint_data_type:
     | data_type
     ;
 
+// The block first: `{ b }` followed by a ';' that belongs to the enclosing
+// statement (`x with { a < 5 };`) is also an expression constraint on the
+// aggregate literal `{ a < 5 }`, so the two tie, and the lower alternative
+// wins. The block is what it means: a literal is never a constraint, so no
+// well-formed set reads differently (PSS151).
 constraint_set:
-	constraint_body_item
-	| constraint_block
+	constraint_block
+	| constraint_body_item
 	;
 
+// `last` is a compatibility form (PSS151): some tools accept the last
+// expression constraint of a block with no ';' -- `with { a; b }`. B.14
+// requires the ';', so the builder reports an error, which a host may demote
+// to a warning; the constraint is built either way. It is a slot of its own,
+// directly before the '}', rather than an optional ';' in
+// expression_constraint_item: an item that may end at its expression lets
+// anything that starts an item follow an `expression`, and prediction
+// elsewhere (`x = foo(1 2);` in an exec body) then took that path and
+// reported the wrong error. The cost is that the item loop needs lookahead
+// through an expression to choose between an item and `last`; when neither
+// fits, ConstraintRecoveryATNSimulator predicts the item, as the loop did
+// when it was LL(1), so the error is reported and recovered inside it.
 constraint_block:
 	TOK_LCBRACE 
 		constraint_body_item* 
+		last=unterminated_constraint_item?
 	TOK_RCBRACE
+	;
+
+unterminated_constraint_item:
+	expression
 	;
 
 constraint_body_item:
@@ -1508,7 +1553,7 @@ forall_constraint_item:
 	;
 
 if_constraint_item:
-	TOK_IF TOK_LPAREN expression TOK_RPAREN constraint_set (TOK_ELSE constraint_set )? 
+	TOK_IF TOK_LPAREN expression TOK_RPAREN constraint_set (stray=TOK_SEMICOLON? TOK_ELSE constraint_set )?
 	;
 
 implication_constraint_item:

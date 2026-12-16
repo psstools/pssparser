@@ -27,6 +27,8 @@
 #include "pssp/impl/ActivityScopes.h"
 #include "BuiltinsFactory.h"
 #include "TaskBuildSymbolTree.h"
+#include "LangExtensions.h"
+#include "NameLookup.h"
 #include "pssp/ast/IActivityDecl.h"
 #include "pssp/ast/IActivityLabeledScope.h"
 #include "pssp/ast/IActivityLabeledStmt.h"
@@ -48,6 +50,17 @@
 #include "pssp/ast/ITypeScope.h"
 #include "pssp/ast/IMonitor.h"
 #include "pssp/ast/IStruct.h"
+#include "pssp/ast/IFunctionDefinition.h"
+#include "pssp/ast/IFunctionPrototype.h"
+#include "pssp/ast/IFunctionImportProto.h"
+#include "pssp/ast/ISymbolFunctionScope.h"
+#include "pssp/ast/ISymbolTypeScope.h"
+#include "pssp/ast/IGlobalScope.h"
+#include "pssp/ast/ITypeIdentifier.h"
+#include "pssp/ast/ITypeIdentifierElem.h"
+#include "pssp/ast/IExprId.h"
+#include "pssp/ast/IConstraintBlock.h"
+#include "pssp/ast/IField.h"
 #include "Marker.h"
 #include "pssp/impl/NodeKind.h"
 
@@ -83,6 +96,8 @@ ast::IRootSymbolScope *TaskBuildSymbolTree::build(
     all_roots.push_back(builtins);
     all_roots.insert(all_roots.end(), roots.begin(), roots.end());
     DEBUG_LEAVE("visitBuiltins");
+
+    implicitRoot(roots);
 
     for (std::vector<ast::IGlobalScope *>::const_iterator
         it=all_roots.begin();
@@ -240,7 +255,17 @@ void TaskBuildSymbolTree::visitConstraintBlock(ast::IConstraintBlock *i) {
     // member names are unique, so a second `c` is PSS003), and a `dynamic`
     // one is referenced by name (13.4.11). Anonymous blocks stay unnamed.
     bool added = true;
-    if (i->getName() && i->getName()->getId() != "") {
+    ast::IScopeChild *ex = (i->getName() && i->getName()->getId() != "")
+        ? findSymbol(i->getName()->getId()) : 0;
+    int32_t r = (ex) ? constraintFieldClash(ex, i) : -1;
+    if (r >= 0) {
+        // Named like a field: kept beside it, unnamed, where
+        // 'constraint-namespace' accepts it; dropped (reported) otherwise.
+        added = (r > 0);
+        if (added) {
+            addChild(i, false);
+        }
+    } else if (i->getName() && i->getName()->getId() != "") {
         added = addChild(i, i->getName()->getId(), false);
     } else {
         addChild(i, false);
@@ -814,14 +839,22 @@ void TaskBuildSymbolTree::visitFunctionDefinition(ast::IFunctionDefinition *i) {
     reportDuplicateParams(i->getProto());
     reportActionFunction(i->getProto());
 
-    ast::IScopeChild *ex_func_b = findSymbol(i->getProto()->getName()->getId());
+    ast::IScopeChild *ex_func_b = findFunctionSymbol(i->getProto()->getName()->getId());
     ast::ISymbolFunctionScope *func_sym = NodeKind::cast<ast::ISymbolFunctionScope>(ex_func_b);
 
     // If the existing symbol isn't a FunctionScope, then we have
     // a duplicate symbol
+    bool beside = false;
     if (ex_func_b && !func_sym) {
-        reportDuplicateSymbol(symbolScope(), ex_func_b, i);
-        return;
+        int32_t r = actionFunctionClash(ex_func_b, i,
+            i->getProto()->getName()->getId(), i->getProto()->getName()->getLocation());
+        if (r < 0) {
+            reportDuplicateSymbol(symbolScope(), ex_func_b, i);
+        }
+        if (r <= 0) {
+            return;
+        }
+        beside = true;
     }
 
     // Otherwise, we need to create
@@ -829,7 +862,7 @@ void TaskBuildSymbolTree::visitFunctionDefinition(ast::IFunctionDefinition *i) {
         DEBUG("mkSymbolFunctionScope %s (1)", i->getProto()->getName()->getId().c_str());
         func_sym = m_factory->mkSymbolFunctionScope(i->getProto()->getName()->getId());
         copyExtent(func_sym, i);
-        addChild(func_sym, i->getProto()->getName()->getId(), false);
+        addSymbolChild(func_sym, i->getProto()->getName()->getId(), !beside);
         // NOT registered here. The insert below adds this same prototype at
         // the front unconditionally, so pushing it here too listed one pointer
         // twice whenever a definition had no preceding declaration -- which is
@@ -963,14 +996,22 @@ void TaskBuildSymbolTree::visitFunctionImportProto(ast::IFunctionImportProto *i)
         m_marker_l->marker(&m);
     }
 
-    ast::IScopeChild *ex_func_b = findSymbol(i->getProto()->getName()->getId());
+    ast::IScopeChild *ex_func_b = findFunctionSymbol(i->getProto()->getName()->getId());
     ast::ISymbolFunctionScope *func_sym = NodeKind::cast<ast::ISymbolFunctionScope>(ex_func_b);
 
     // If the existing symbol isn't a FunctionScope, then we have
     // a duplicate symbol
+    bool beside = false;
     if (ex_func_b && !func_sym) {
-        reportDuplicateSymbol(symbolScope(), ex_func_b, i);
-        return;
+        int32_t r = actionFunctionClash(ex_func_b, i,
+            i->getProto()->getName()->getId(), i->getProto()->getName()->getLocation());
+        if (r < 0) {
+            reportDuplicateSymbol(symbolScope(), ex_func_b, i);
+        }
+        if (r <= 0) {
+            return;
+        }
+        beside = true;
     }
 
     // Otherwise, we need to create
@@ -978,7 +1019,7 @@ void TaskBuildSymbolTree::visitFunctionImportProto(ast::IFunctionImportProto *i)
         DEBUG("mkSymbolFunctionScope %s (2)", i->getProto()->getName()->getId().c_str());
         func_sym = m_factory->mkSymbolFunctionScope(i->getProto()->getName()->getId());
         copyExtent(func_sym, i);
-        addChild(func_sym, i->getProto()->getName()->getId(), false);
+        addSymbolChild(func_sym, i->getProto()->getName()->getId(), !beside);
 
         addFunctionParams(func_sym, i->getProto());
     }
@@ -988,9 +1029,16 @@ void TaskBuildSymbolTree::visitFunctionImportProto(ast::IFunctionImportProto *i)
     copyDocInfo(func_sym, i);
 
     // The mirror of the check in visitFunctionDefinition, for the other
-    // declaration order. Two imports are the same conflict: the second
-    // import_spec is appended and nothing ever chooses between them.
-    reportImplementationConflict(func_sym, FunctionImpl::Import, i->getProto());
+    // declaration order. A second import is not a second implementation
+    // when it repeats the first (a package reopened in two files): it is
+    // reported once the two are compared, as PSS158 if they agree, and
+    // adds no import spec.
+    bool repeat = (functionImplementation(func_sym) == FunctionImpl::Import);
+    if (repeat) {
+        m_repeat_imports.insert(i->getProto());
+    } else {
+        reportImplementationConflict(func_sym, FunctionImpl::Import, i->getProto());
+    }
 
     i->getProto()->accept(m_this);
 
@@ -1001,9 +1049,11 @@ void TaskBuildSymbolTree::visitFunctionImportProto(ast::IFunctionImportProto *i)
         i->getProto()->setIs_target(true);
     }
 
-    func_sym->getImport_specs().push_back(ast::IFunctionImportUP(
-        m_factory->mkFunctionImport(i->getPlat(), "")
-    ));
+    if (!repeat) {
+        func_sym->getImport_specs().push_back(ast::IFunctionImportUP(
+            m_factory->mkFunctionImport(i->getPlat(), "")
+        ));
+    }
 
     DEBUG_LEAVE("visitFunctionImportProto %s", i->getProto()->getName()->getId().c_str());
 }
@@ -1026,15 +1076,23 @@ void TaskBuildSymbolTree::visitFunctionPrototype(ast::IFunctionPrototype *i) {
     reportDuplicateParams(i);
     reportActionFunction(i);
 
-    ast::IScopeChild *ex_func_b = findSymbol(i->getName()->getId());
+    ast::IScopeChild *ex_func_b = findFunctionSymbol(i->getName()->getId());
     ast::ISymbolFunctionScope *func_sym = NodeKind::cast<ast::ISymbolFunctionScope>(ex_func_b);
 
     // If the existing symbol isn't a FunctionScope, then we have
     // a duplicate symbol
+    bool beside = false;
     if (ex_func_b && !func_sym) {
         DEBUG("Duplicate symbol");
-        reportDuplicateSymbol(symbolScope(), ex_func_b, i);
-        return;
+        int32_t r = actionFunctionClash(ex_func_b, i,
+            i->getName()->getId(), i->getName()->getLocation());
+        if (r < 0) {
+            reportDuplicateSymbol(symbolScope(), ex_func_b, i);
+        }
+        if (r <= 0) {
+            return;
+        }
+        beside = true;
     }
 
     // Otherwise, we need to create
@@ -1042,7 +1100,7 @@ void TaskBuildSymbolTree::visitFunctionPrototype(ast::IFunctionPrototype *i) {
         DEBUG("mkSymbolFunctionScope %s (3)", i->getName()->getId().c_str());
         func_sym = m_factory->mkSymbolFunctionScope(i->getName()->getId());
         copyExtent(func_sym, i);
-        addChild(func_sym, i->getName()->getId(), false);
+        addSymbolChild(func_sym, i->getName()->getId(), !beside);
 
         // Only on the creation branch. This visitor is also reached for the
         // prototype of an import declaration (visitFunctionImportProto accepts
@@ -1390,7 +1448,24 @@ void TaskBuildSymbolTree::visitTypeScope(ast::ITypeScope *i) {
         ts->setOpaque(true);
     }
 
-    if (addChild(ts, i->getName()->getId(), false)) {
+    // An action named like a function declared before it: admitted by
+    // 'action-function-same-name', when the action takes the name and the
+    // function stays beside it.
+    bool added = false;
+    ast::IScopeChild *ex = (NodeKind::cast<ast::IAction>(i))
+        ? findSymbol(i->getName()->getId()) : 0;
+    if (NodeKind::cast<ast::ISymbolFunctionScope>(ex)) {
+        if (actionFunctionClash(ex, ts, i->getName()->getId(),
+                i->getName()->getLocation()) > 0) {
+            addSymbolChild(ts, "", false);
+            symbolScope()->getSymtab()[i->getName()->getId()] = ts->getId();
+            added = true;
+        }
+    } else {
+        added = addChild(ts, i->getName()->getId(), false);
+    }
+
+    if (added) {
         pushSymbolScope(ts);
 
         for (std::vector<ast::IScopeChildUP>::const_iterator
@@ -1897,6 +1972,198 @@ void TaskBuildSymbolTree::checkParamDefaultOrder(ast::IFunctionPrototype *proto)
 }
 
 
+void TaskBuildSymbolTree::implicitRoot(const std::vector<ast::IGlobalScope *> &units) {
+    // Only when a model extends it: never a root nobody asked for.
+    ast::IExtendType *first = 0;
+    ast::IGlobalScope *first_u = 0;
+    for (std::vector<ast::IGlobalScope *>::const_iterator
+        u_it=units.begin(); u_it!=units.end(); u_it++) {
+        for (std::vector<ast::IScopeChildUP>::const_iterator
+            it=(*u_it)->getChildren().begin();
+            it!=(*u_it)->getChildren().end(); it++) {
+            if (ast::IComponent *c = NodeKind::cast<ast::IComponent>(it->get())) {
+                if (c->getName() && c->getName()->getId() == "pss_top") {
+                    return;
+                }
+            }
+            ast::IExtendType *e = NodeKind::cast<ast::IExtendType>(it->get());
+            if (!first && e && e->getKind() == ast::ExtendTargetE::Component
+                    && e->getTarget() && !e->getTarget()->getIs_global()
+                    && e->getTarget()->getElems().size() == 1
+                    && !e->getTarget()->getElems().at(0)->getParams()
+                    && e->getTarget()->getElems().at(0)->getId()->getId() == "pss_top") {
+                first = e;
+                first_u = *u_it;
+            }
+        }
+    }
+    if (!first || !m_marker_l) {
+        return;
+    }
+
+    // Reported at the extension's name, which is also what keeps the
+    // linker's "unknown type 'pss_top'" from following it.
+    const ast::Location &at = first->getTarget()->getElems().at(0)->getId()->getLocation();
+    Marker m(
+        "'extend component pss_top' with no 'component pss_top' declared",
+        MarkerSeverityE::Error,
+        at,
+        "PSS159");
+    if (m_lang_ext) {
+        m_lang_ext->relax(&m);
+    }
+    m_marker_l->marker(&m);
+    if (m.severity() == MarkerSeverityE::Error) {
+        return;
+    }
+
+    // Accepted: the empty declaration the originating tool supplies, at the
+    // end of the extension's file, where every consumer reads it as the
+    // model's own.
+    ast::IComponent *comp = m_factory->mkComponent(
+        m_factory->mkExprId("pss_top", false), 0);
+    comp->getName()->setLocation(at);
+    comp->setLocation(first->getLocation());
+    comp->setParent(first_u);
+    comp->setIndex(first_u->getChildren().size());
+    first_u->getChildren().push_back(ast::IScopeChildUP(comp, true));
+}
+
+int32_t TaskBuildSymbolTree::constraintFieldClash(
+        ast::IScopeChild        *existing,
+        ast::IScopeChild        *decl) {
+    // A fixed constraint only: a `dynamic` one is referenced by name
+    // (13.4.11), and a field of the name would take every reference.
+    auto isConstraint = [](ast::IScopeChild *c) {
+        ast::IConstraintBlock *cb = NodeKind::cast<ast::IConstraintBlock>(c);
+        return cb && !cb->getIs_dynamic()
+            && !NodeKind::cast<ast::IGenericConstraintDeclBool>(c)
+            && !NodeKind::cast<ast::IGenericConstraintDeclValue>(c);
+    };
+    auto isField = [](ast::IScopeChild *c) {
+        ast::IField *f = NodeKind::cast<ast::IField>(c);
+        return f && (f->getAttr() & ast::FieldAttr::Builtin) == ast::FieldAttr::NoFlags;
+    };
+    bool c_second = isField(existing) && isConstraint(decl);
+    if (!c_second && !(isConstraint(existing) && isField(decl))) {
+        return -1;
+    }
+    ast::IConstraintBlock *cb = NodeKind::cast<ast::IConstraintBlock>(
+        (c_second) ? decl : existing);
+    ast::IField *f = NodeKind::cast<ast::IField>((c_second) ? existing : decl);
+    const ast::Location &at = (c_second)
+        ? cb->getName()->getLocation() : f->getName()->getLocation();
+    if (!m_marker_l) {
+        return (m_lang_ext && m_lang_ext->isEnabled("constraint-namespace", at)) ? 1 : 0;
+    }
+    std::string where = (symbolScope() && !symbolScope()->getName().empty())
+        ? " in '" + symbolScope()->getName() + "'" : "";
+    Marker m(
+        std::string("constraint '") + cb->getName()->getId()
+            + "' has the name of a field" + where + " (18.3)",
+        MarkerSeverityE::Error,
+        at,
+        "PSS161");
+    m.addRelated(
+        (c_second) ? f->getName()->getLocation() : cb->getName()->getLocation(),
+        "first declared here");
+    if (m_lang_ext) {
+        m_lang_ext->relax(&m);
+    }
+    m_marker_l->marker(&m);
+    return (m.severity() == MarkerSeverityE::Error) ? 0 : 1;
+}
+
+ast::IScopeChild *TaskBuildSymbolTree::findFunctionSymbol(const std::string &name) {
+    ast::IScopeChild *c = findSymbol(name);
+    if (ast::ISymbolFunctionScope *fn = NodeKind::cast<ast::ISymbolFunctionScope>(c)) {
+        return fn;
+    }
+    ast::ISymbolFunctionScope *fn = NameLookup::functionBeside(c);
+    return (fn) ? fn : c;
+}
+
+int32_t TaskBuildSymbolTree::actionFunctionClash(
+        ast::IScopeChild        *existing,
+        ast::IScopeChild        *decl,
+        const std::string       &name,
+        const ast::Location     &at) {
+    return actionFunctionClash(
+        m_lang_ext, m_marker_l, symbolScope(), existing, decl, name, at);
+}
+
+int32_t TaskBuildSymbolTree::actionFunctionClash(
+        LangExtensions          *ext,
+        IMarkerListener         *ml,
+        ast::ISymbolScope       *scope,
+        ast::IScopeChild        *existing,
+        ast::IScopeChild        *decl,
+        const std::string       &name,
+        const ast::Location     &at) {
+    auto isAction = [](ast::IScopeChild *c) {
+        ast::ISymbolTypeScope *ts = NodeKind::cast<ast::ISymbolTypeScope>(c);
+        return ts && NodeKind::cast<ast::IAction>(ts->getTarget());
+    };
+    auto isFunction = [](ast::IScopeChild *c) {
+        return NodeKind::cast<ast::ISymbolFunctionScope>(c)
+            || NodeKind::cast<ast::IFunctionDefinition>(c)
+            || NodeKind::cast<ast::IFunctionPrototype>(c)
+            || NodeKind::cast<ast::IFunctionImportProto>(c);
+    };
+    bool fn_first = isFunction(existing) && isAction(decl);
+    if (!fn_first && !(isAction(existing) && isFunction(decl))) {
+        return -1;
+    }
+    // A specialization's tree is built with no listener, and its generic
+    // answered already: admit what the generic admitted.
+    if (!ml) {
+        return (ext && ext->isEnabled("action-function-same-name", at)) ? 1 : 0;
+    }
+    std::string where = (scope && !scope->getName().empty())
+        ? " in '" + scope->getName() + "'" : "";
+    Marker m(
+        std::string((fn_first) ? "action" : "function") + " '" + name
+            + "' shares its name with " + ((fn_first) ? "a function" : "an action")
+            + where,
+        MarkerSeverityE::Error,
+        at,
+        "PSS157");
+    ast::Location orig_loc = declNameLoc(existing);
+    if (ast::ISymbolFunctionScope *fn = NodeKind::cast<ast::ISymbolFunctionScope>(existing)) {
+        if (fn->getPrototypes().size()) {
+            orig_loc = fn->getPrototypes().front()->getName()->getLocation();
+        }
+    } else if (ast::ISymbolTypeScope *ts = NodeKind::cast<ast::ISymbolTypeScope>(existing)) {
+        ast::ITypeScope *t = NodeKind::cast<ast::ITypeScope>(ts->getTarget());
+        if (t && t->getName()) {
+            orig_loc = t->getName()->getLocation();
+        }
+    }
+    if (orig_loc.lineno > 0) {
+        m.addRelated(orig_loc, "first declared here");
+    }
+    if (ext) {
+        ext->relax(&m);
+    }
+    ml->marker(&m);
+    return (m.severity() == MarkerSeverityE::Error) ? 0 : 1;
+}
+
+void TaskBuildSymbolTree::addSymbolChild(
+        ast::ISymbolChild       *c,
+        const std::string       &name,
+        bool                    named) {
+    if (named) {
+        addChild(c, name, false);
+        return;
+    }
+    ast::ISymbolScope *scope = symbolScope();
+    int32_t id = scope->getChildren().size();
+    scope->getChildren().push_back(ast::IScopeChildUP(c, false));
+    c->setId(id);
+    c->setUpper(scope);
+}
+
 ast::IScopeChild *TaskBuildSymbolTree::findSymbol(const std::string &name) {
     ast::ISymbolScope *scope = symbolScope();
     if (scope) {
@@ -1977,6 +2244,18 @@ bool TaskBuildSymbolTree::addChild(
     checkReservedName(c, name);
     std::unordered_map<std::string, int32_t>::const_iterator it =
         scope->getSymtab().find(name);
+
+    // A field named like a constraint declared before it: the field takes
+    // the name where 'constraint-namespace' accepts the pair.
+    if (it != scope->getSymtab().end()
+            && constraintFieldClash(scope->getChildren().at(it->second).get(), c) > 0) {
+        int32_t id = (scope->getSynthetic()) ? (int32_t)scope->getChildren().size() : c->getIndex();
+        if (scope->getSynthetic()) {
+            scope->getChildren().push_back(ast::IScopeChildUP(c, owned));
+        }
+        scope->getSymtab()[name] = id;
+        return true;
+    }
     
     if (it == scope->getSymtab().end()) {
         int32_t id = -1;
@@ -2068,8 +2347,14 @@ void TaskBuildSymbolTree::buildSubActivities(ast::IActivityDecl *i) {
 void TaskBuildSymbolTree::buildSubActivity(
         ast::IActivityLabeledScope  *s,
         ast::IExprId                *name) {
-    DEBUG_ENTER("buildSubActivity %s", name->getId().c_str());
-    ast::ISymbolScope *m = m_factory->mkSymbolScope(name->getId());
+    buildSubActivity(s, name->getId());
+}
+
+void TaskBuildSymbolTree::buildSubActivity(
+        ast::IActivityLabeledScope  *s,
+        const std::string           &name) {
+    DEBUG_ENTER("buildSubActivity %s", name.c_str());
+    ast::ISymbolScope *m = m_factory->mkSymbolScope(name);
     m->setSynthetic(true);
     copyExtent(m, s);
     m->setTarget(s);
@@ -2127,7 +2412,7 @@ void TaskBuildSymbolTree::buildSubActivity(
             addSubActivityMembers(m, *it, false);
         }
     }
-    DEBUG_LEAVE("buildSubActivity %s", name->getId().c_str());
+    DEBUG_LEAVE("buildSubActivity %s", name.c_str());
 }
 
 void TaskBuildSymbolTree::addSubActivityMembers(
@@ -2175,6 +2460,39 @@ void TaskBuildSymbolTree::addSubActivityMembers(
     }
 }
 
+/**
+ * Whether a label is written under `c`, not counting a nested replicate's
+ * body (its labels are its own): TaskResolveRefs::checkReplicateLabels'
+ * walk. Only a body with one gets a level, so a standard model's tree is
+ * unchanged.
+ */
+static bool labelUnder(ast::IScopeChild *c) {
+    if (!c) {
+        return false;
+    }
+    for (ast::ISymbolScope *s = ActivityScopes::asScope(c); s; s = 0) {
+        for (std::vector<ast::IScopeChildUP>::const_iterator
+            it=s->getChildren().begin(); it!=s->getChildren().end(); it++) {
+            ast::IActivityReplicate *r = NodeKind::cast<ast::IActivityReplicate>(it->get());
+            if (activityLabel(it->get()) || (r && r->getIt_label())) {
+                return true;
+            }
+            if (!r && labelUnder(it->get())) {
+                return true;
+            }
+        }
+    }
+    std::vector<ast::IScopeChild *> bodies;
+    ActivityScopes::bodies(c, bodies);
+    for (std::vector<ast::IScopeChild *>::const_iterator
+        it=bodies.begin(); it!=bodies.end(); it++) {
+        if (activityLabel(*it) || labelUnder(*it)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void TaskBuildSymbolTree::addLabelArray(
         ast::ISymbolScope       *m,
         ast::IActivityReplicate *r) {
@@ -2182,11 +2500,22 @@ void TaskBuildSymbolTree::addLabelArray(
     // nothing under the replicate is on the path (Q4); a label there is a
     // clash between the expansions (11.5.1.1 f), a semantic check.
     ast::IScopeChild *body = r->getBody();
-    if (!r->getIt_label() || !body) {
+    if (!body) {
+        return;
+    }
+    ast::IActivityLabeledScope *b = NodeKind::cast<ast::IActivityLabeledScope>(body);
+    if (!r->getIt_label()) {
+        // Labels here are PSS153, which 'replicate-labels' accepts. The
+        // body is still a level, reachable only from inside it, as each
+        // copy is with a label array: so a reference within the copy finds
+        // its label, accepted or not, and a refused label is one error
+        // rather than one per use.
+        if (b && !b->getLabel() && labelUnder(b)) {
+            buildSubActivity(b, "");
+        }
         return;
     }
     addSubActivityMember(m, r->getIt_label(), body);
-    ast::IActivityLabeledScope *b = NodeKind::cast<ast::IActivityLabeledScope>(body);
     if (b && !b->getLabel()) {
         buildSubActivity(b, r->getIt_label());
     }

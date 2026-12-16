@@ -16,11 +16,14 @@
  * limitations under the License.
  ****************************************************************************/
 #pragma once
+#include <map>
+#include <string>
 #include "pssp/IAstBuilder.h"
 #include "pssp/IFactory.h"
 #include "pssp/IMarkerCollector.h"
 #include "pssp/IParserSession.h"
 #include "pssp/lint/ILintEngine.h"
+#include "LangExtensions.h"
 
 namespace pssp {
 
@@ -31,6 +34,21 @@ public:
     virtual ~ParserSession();
 
     virtual void setMaxErrors(int32_t n) override { m_max_errors = n; }
+
+    virtual bool setSeverityOverride(const std::string &code, MarkerSeverityE sev) override;
+
+    virtual const std::vector<std::string> &demotableCodes() const override;
+
+    virtual bool enableExtension(const std::string &name, const std::string &file) override {
+        return m_ext.enable(name, file);
+    }
+
+    virtual std::string extensionsJson() const override;
+
+    virtual bool pathGlobMatches(const std::string &pattern,
+            const std::string &relPath) const override {
+        return LangExtensions::pathGlobMatches(pattern, relPath);
+    }
 
     virtual void setCollectDocstrings(bool c) override { m_collect_docstrings = c; }
 
@@ -132,6 +150,7 @@ private:
     ast::IFactory                       *m_ast_factory;
     IAstBuilder                         *m_builder = 0;
     IMarkerCollectorUP                  m_collector;
+    std::map<std::string, MarkerSeverityE> m_sev_override;
     /** How many of m_collector's markers absorbMarkers() has taken. */
     size_t                              m_absorbed = 0;
     std::vector<ast::IGlobalScope *>    m_units;
@@ -146,6 +165,8 @@ private:
     std::vector<SessionMarker>          m_markers;
     std::vector<SessionMarker>          m_call_markers;
     lint::ILintEngineUP                 m_lint;
+    /** Language extensions: project-level enables, and each unit's spans. */
+    LangExtensions                      m_ext;
     int32_t                             m_max_errors = 0;
     bool                                m_collect_docstrings = false;
     bool                                m_collect_comments = false;

@@ -29,7 +29,7 @@ def test_constraint_named_like_a_field_is_reported():
 component pss_top {
   action A { rand int x; constraint x { x < 3; } }
 }
-""", marker_id="PSS003", text="duplicate declaration of 'x'")
+""", marker_id="PSS161", text="constraint 'x' has the name of a field in 'A' (18.3)")
 
 
 def test_named_constraint_may_shadow_a_base_constraint():

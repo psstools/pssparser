@@ -1,0 +1,24 @@
+/**
+ * pssparser's language extensions (docs/extensions.rst).
+ *
+ * Not part of the PSS core library.  Visible without an import, like the
+ * core packages; write the annotation fully qualified:
+ * `@pssp_ext_pkg::allow {.id = "semicolon-optional"}`.
+ *
+ * Another tool disregards the annotation (LRM 7.13).  To compile a model on
+ * a tool that wants the package declared, copy this declaration.
+ */
+package pssp_ext_pkg {
+
+    /**
+     * Accept the named non-standard constructs within the element that
+     * follows, or, written as a standalone annotation (terminated by `;`),
+     * to the end of the enclosing scope (at file scope, the rest of the
+     * file).
+     */
+    annotation allow {
+        // Extension names, comma-separated.
+        string id;
+    }
+
+}
