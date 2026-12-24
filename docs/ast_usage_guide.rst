@@ -20,7 +20,7 @@ To parse PSS code and generate an AST:
 
 .. code-block:: python
 
-    from pssparser import Parser
+    from pssparser import Parser, ParseException
 
     pss_parser = Parser()
 
@@ -67,13 +67,15 @@ Parser records its result before reporting the failure, so ``user_units()``,
 
 .. code-block:: python
 
+   broken = Parser()
+   broken.parses([("bad.pss", "component pss_top { action a { missing_t f; } }")])
    try:
-       root = pss_parser.link()
+       broken.link()
    except ParseException as e:
        # Degraded, but not empty.
-       for unit in pss_parser.user_units():
-           path = pss_parser.file_map[unit.getFileid()]
-           ...
+       for unit in broken.user_units():
+           path = broken.file_map[unit.getFileid()]
+           print(f"{path}: {unit.numChildren()} top-level declarations")
 
 What this gives you is the **per-file view**: every declaration in every file,
 with its location and its doc comment. That is enough to document or index a
@@ -84,11 +86,6 @@ means exactly that some cross-file question could not be answered: a type
 reference may be unresolved, and ``extend`` bodies may not have been merged
 into their targets. Treat inherited members, resolved type targets and
 extension contributions as unavailable on this path.
-
-Before this behavior existed, a caught link failure left ``user_units()``
-returning ``[]`` and ``file_map`` empty, and the only way to recover a
-degraded view was to parse the sources a second time into a Parser that is
-never linked.
 
 .. warning::
 
@@ -121,13 +118,22 @@ Example hierarchy::
         │   │   ├── ConstraintBlock (constraint)
         │   │   │   └── ConstraintStmtExpr (value >= 10)
         │   │   └── ActivityDecl (activity)
-        │   │       └── ActivitySequence (...)
+        │   │       └── ActivityActionHandleTraversal (...)
         │   └── Field (other fields)
         └── Struct (struct my_struct)
 
 ********************
 Traversing the AST
 ********************
+
+The examples below use ``ast_root`` for the tree to look at: the ``GlobalScope``
+of one file, taken after ``link()``:
+
+.. code-block:: python
+
+    ast_root = pss_parser.user_units()[0]
+
+``action`` is one action in it, as `Finding Specific Nodes`_ returns.
 
 Simple Visitor Pattern
 ======================
@@ -147,6 +153,11 @@ Walk the entire AST tree:
     
     # Start from root
     visit_node(ast_root)
+
+``getChildren()`` covers declarations. Some nodes hold their contents
+elsewhere: a constraint block in ``getConstraints()``, an ``if`` in its two
+branches, a loop in ``getBody()``. To reach everything, use the visitor in
+`Custom Visitors`_.
 
 Finding Specific Nodes
 ======================
@@ -262,11 +273,10 @@ Building Expressions Programmatically
 
 ``pssparser.ast.Factory.inst()`` has a ``mk<Class>()`` method for every
 class (``mkExprBin(lhs, op, rhs)``, ``mkExprId(id, is_escaped)``, ...), but
-building a tree with them from Python is **not safe** in this release: a node
-passed into a factory method stays owned by its Python object as well as by
-its new parent, so it is freed twice, and passing ``None`` for an optional
-node argument crashes. Both are known issue AB-2 in
-``docs/design/known-issues.md``. Build trees in C++ (``IFactory``), or
+building a tree with them from Python is **not safe**: a node passed into a
+factory method stays owned by its Python object as well as by its new parent,
+so it is freed twice, and passing ``None`` for an optional node argument
+crashes. Both end the interpreter with a segmentation fault. Build trees in C++ (``IFactory``), or
 generate PSS text and parse it.
 
 *************************
@@ -278,6 +288,8 @@ Activity Structure
 
 Activities define the control flow of actions:
 
+* **ActivityActionHandleTraversal** - Runs a declared handle (``a1;``)
+* **ActivityActionTypeTraversal** - Runs an action by type (``do my_action;``)
 * **ActivitySequence** - Sequential execution (default)
 * **ActivityParallel** - Parallel execution with join
 * **ActivitySchedule** - Flexible ordering
@@ -299,8 +311,8 @@ Analyzing Activity Flow
                 analyze_activity(child, depth + 1)
         
         elif isinstance(activity, ast.ActivityParallel):
-            join_type = type(activity.getJoin_spec()).__name__
-            print(f"{indent}Parallel ({join_type}):")
+            join = activity.getJoin_spec()  # None: wait for every branch
+            print(f"{indent}Parallel ({type(join).__name__ if join else 'join all'}):")
             for child in activity.getChildren():
                 analyze_activity(child, depth + 1)
         
@@ -308,6 +320,11 @@ Analyzing Activity Flow
             # Action invocation
             target = activity.getTarget()  # ExprRefPathContext
             print(f"{indent}Invoke action: {describe_expr(target)}")
+        
+        elif isinstance(activity, ast.ActivityActionTypeTraversal):
+            elems = activity.getTarget().getType_id().getElems()
+            name = "::".join(e.getId().getId() for e in elems)
+            print(f"{indent}Invoke action type: {name}")
         
         elif isinstance(activity, ast.ActivityRepeatCount):
             count = describe_expr(activity.getCount())
@@ -336,6 +353,8 @@ Constraints randomize fields within specified limits:
 * **ConstraintStmtIf** - Conditional constraints
 * **ConstraintStmtImplication** - Implication constraints (->)
 * **ConstraintStmtUnique** - Uniqueness constraints
+* **ConstraintStmtSoft** - Soft constraints
+* **ConstraintStmtDist** - Distributions
 
 Analyzing Constraints
 =====================
@@ -381,14 +400,15 @@ PSS Code:
 .. code-block:: pss
 
     action my_action {
-        rand int<8> value;
+        rand bit[8] value;
+        other_action other;
         
         constraint {
             value >= 10;
         }
         
         activity {
-            do_something();
+            other;
         }
     }
 
@@ -397,17 +417,18 @@ AST Structure:
 .. code-block:: text
 
     Action (name="my_action")
+    ├── FieldCompRef (name="comp", added by the parser)
     ├── Field (name="value", type=DataTypeInt, attr=Rand)
+    ├── Field (name="other", type=DataTypeUserDefined)
     ├── ConstraintBlock
-    │   └── ConstraintScope
+    │   └── constraints:
     │       └── ConstraintStmtExpr
     │           └── ExprBin (op=BinOp_Ge)
-    │               ├── ExprId ("value")
-    │               └── ExprNumber (10)
+    │               ├── ExprRefPathContext ("value")
+    │               └── ExprUnsignedNumber (10)
     └── ActivityDecl
-        └── ActivitySequence
-            └── ActivityActionHandleTraversal
-                └── ExprRefPath ("do_something")
+        └── ActivityActionHandleTraversal
+            └── target: ExprRefPathContext ("other")
 
 Parallel Activity
 =================
@@ -426,7 +447,7 @@ AST Structure:
 .. code-block:: text
 
     ActivityParallel
-    ├── join_spec: ActivityJoinSpecNone
+    ├── join_spec: None (no join_* written)
     ├── ActivityActionHandleTraversal ("action1")
     └── ActivityActionHandleTraversal ("action2")
 
@@ -450,13 +471,14 @@ AST Structure:
 .. code-block:: text
 
     ConstraintStmtForeach
-    ├── it: ConstraintStmtField (iterator)
-    ├── idx: ConstraintStmtField (index variable)
-    ├── expr: ExprId ("arr")
+    ├── it: None (the element variable of "foreach (e : arr)")
+    ├── idx: ConstraintStmtField ("i")
+    ├── expr: ExprRefPathContext ("arr")
     └── constraints:
         └── ConstraintStmtExpr
             └── ExprBin (op=BinOp_Gt)
-                └── ExprNumber (0)
+                ├── ExprRefPathContext ("arr", with subscript i)
+                └── ExprUnsignedNumber (0)
 
 ***************
 Advanced Topics
@@ -486,45 +508,32 @@ with efficient symbol lookup tables.
 Modifying the AST
 =================
 
-The same applies to modifying a parsed tree from Python: adding a node made
-with the factory (``scope.addChild(node)``) leaves it with two owners (known
-issue AB-2). Modify the tree in C++, or edit the source and parse again.
+Do not add nodes to a parsed tree from Python: a node made with the factory
+and passed to ``scope.addChild(node)`` has two owners and is freed twice (see
+`Building Expressions Programmatically`_). Modify the tree in C++, or edit the source and parse again.
 
 Custom Visitors
 ===============
 
-For complex traversals, implement a visitor class:
+Derive from ``ast.VisitorBase`` and override ``visit<Class>()`` for the classes
+you want. The base class walks everything each node owns, including constraint
+bodies and both branches of an ``if``. Call ``super()`` to go on below the node:
 
 .. code-block:: python
 
-    class ConstraintCollector:
+    class ConstraintCollector(ast.VisitorBase):
         def __init__(self):
+            super().__init__()
             self.constraints = []
         
-        def visit(self, node):
-            # Collect constraint expressions
-            if isinstance(node, ast.ConstraintStmtExpr):
-                self.constraints.append(node.getExpr())
-            
-            # Continue traversal
-            if hasattr(node, 'getChildren'):
-                for child in node.getChildren():
-                    self.visit(child)
-            
-            # Constraint blocks and foreach hold their statements in
-            # `constraints`, not `children`
-            if isinstance(node, ast.ConstraintScope):
-                for constraint in node.getConstraints():
-                    self.visit(constraint)
-        
-        def collect(self, root):
-            self.visit(root)
-            return self.constraints
+        def visitConstraintStmtExpr(self, i):
+            self.constraints.append(i.getExpr())
+            super().visitConstraintStmtExpr(i)
     
     # Use the visitor
     collector = ConstraintCollector()
-    all_constraints = collector.collect(ast_root)
-    print(f"Found {len(all_constraints)} constraint expressions")
+    ast_root.accept(collector)
+    print(f"Found {len(collector.constraints)} constraint expressions")
 
 **************
 Best Practices
@@ -532,9 +541,9 @@ Best Practices
 
 1. **Always check node types** - Use `isinstance()` before accessing type-specific attributes
 2. **Handle optional fields** - Many AST nodes have optional children (e.g., `init` expression on Field)
-3. **Use factory methods** - When creating AST nodes, use the Factory class methods
-4. **Understand scoping** - The `parent` pointer links child to parent, `children` links parent to children
-5. **Preserve source locations** - When modifying AST, maintain `location` information for error reporting
+3. **Read, do not build** - Creating or adding nodes from Python crashes; see `Modifying the AST`_
+4. **Understand scoping** - ``getParent()`` leads to the enclosing node, ``getChildren()`` to the enclosed ones
+5. **Report where the code is** - ``getLocation()`` gives the file ID, line and column; ``Parser.file_map`` names the file
 6. **Link before analysis** - Symbol-dependent analysis should work on the linked SymbolScope tree
 
 ********************
@@ -578,6 +587,9 @@ Get Qualified Name of a Node
             if isinstance(current, (ast.NamedScope, ast.NamedScopeChild)):
                 if current.getName() is not None:
                     parts.append(current.getName().getId())
+            elif isinstance(current, ast.PackageScope):
+                # `package a::b` is one scope with two names
+                parts += [i.getId() for i in reversed(list(current.getIdList()))]
             current = current.getParent()
         
         return "::".join(reversed(parts))
@@ -616,34 +628,28 @@ said. Some constructs are accepted by the grammar but are not built into the
 AST -- or are built with part of what was written dropped. Walking the AST for
 one of those constructs finds nothing, and no error explains why.
 
-Every such site now emits ``PSSP101`` as a warning:
+Where the parser knows of such a construct it says so, with a ``PSSP101``
+warning:
 
 .. code-block:: text
 
-   `override` is accepted but not represented in the AST
-   `randomize` is accepted but not represented in the AST: the `with` constraints are dropped
+   `<construct>` is accepted but not represented in the AST
+   `<construct>` is accepted but not represented in the AST: <what is dropped>
 
 The first form means nothing is built for the construct. The second means a
 node *is* built, and the text after the colon names the part that is lost.
 
-``PSSP101`` is not a problem with the input -- the source is legal PSS, and
-there is nothing to fix in it. It is a front-end gap. Treat it as a warning
-about your own analysis: if you are looking for the named construct, this file
-will not show it to you. If the construct is not material to what you are
-doing, the marker can be suppressed like any other.
-
-The standard library itself uses some of these constructs; ``PSSP101`` is
-suppressed while loading it, so the marker only ever refers to your source.
-
-The catalogue of affected constructs is in ``docs/ast-coverage-gaps.md``, and
-``docs/ast-coverage-plan.md`` tracks the work to close them. As each construct
-is implemented, its ``PSSP101`` disappears -- so the set of markers a file
-produces is a live measure of what the AST does not yet carry.
+In the current version no construct is reported this way: every partial
+construct the parser knew of has since been implemented. The marker stays for
+new ones. It is not a problem with the input, which is legal PSS; treat it as a
+warning about your own analysis, and suppress it like any other marker if the
+construct does not matter to you.
 
 ***********
 Next Steps
 ***********
 
-- Read the :doc:`reference_api_docs` for detailed class documentation
+- Look up a class, its fields and its accessors in the :doc:`ast/index`
+- Read the :doc:`reference_api_docs` for the Python classes by category
 - Explore the :doc:`ast_structure` for physical vs logical AST organization
 - See :doc:`pss30_api` for PSS 3.0 specific features

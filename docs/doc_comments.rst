@@ -31,11 +31,8 @@ scope:
    text  = scope.getDocstring()
 
 The same call works for a package, a function, an enum and a type, which are
-four different scope classes. Earlier releases required a ``getTarget()`` hop
-for a ``SymbolTypeScope``, and offered no route at all for the other three,
-because they set no target. Reading ``getDocstring()`` directly is now the
-supported way; ``getTarget()`` still returns the declaration where there is
-one, and the declaration still carries its own copy.
+four different scope classes. ``getTarget()`` returns the declaration where
+there is one (for a type), and the declaration carries its own copy.
 
 .. note::
 
@@ -103,7 +100,8 @@ By default **every** comment form is a doc comment:
 Requiring a marker would leave the common case undocumented: in PSS sources a
 plain ``//`` above a declaration is overwhelmingly meant to describe it. A
 project that prefers the stricter Doxygen reading can set strict mode, in which
-only ``///``, ``//!``, ``/**`` and ``/*!`` count:
+only ``///``, ``//!``, ``/**`` and ``/*!`` count. It is an option of the C++
+``IAstBuilder``; the Python and TypeScript ``Parser`` do not offer it:
 
 .. code-block:: c++
 
@@ -127,7 +125,7 @@ adjacency, and there is exactly one of them:
 
    int f2;
 
-This is what Doxygen, Javadoc and Python docstrings all do, and it now applies
+It applies
 uniformly to line comments and block comments alike.
 
 Consecutive line comments accumulate into one block:
@@ -284,7 +282,7 @@ sources. A tool that *documents* the core library does, and can locate them:
 
    Do not hand these files to ``Parser.parse()``. Every ``Parser`` loads the
    compiled-in copy first, so the files arrive as a second declaration of every
-   type in them and linking fails with a duplicate-declaration error for each.
+   type in them and linking fails with duplicate-declaration errors.
    To document them, build the units through ``core.Factory`` directly.
 
 
@@ -313,7 +311,7 @@ separately so a consumer can implement another dialect without re-lexing.
 
 4. **Tabs are expanded** to spaces in leading whitespace before the prefix is
    computed, so mixed indentation dedents predictably. The width defaults to 4
-   and is configurable with ``setDocCommentTabWidth()``.
+   and is configurable in C++ with ``setDocCommentTabWidth()``.
 
 5. **Leading and trailing blank lines are trimmed**, along with trailing
    whitespace at the very end of the body. Whitespace *inside* the body is left
@@ -349,26 +347,3 @@ They also attach to statements: procedural statements in a function or
 ``exec`` body, and activity statements, including a labeled statement and the
 body of a ``select`` branch or ``match`` choice. See :doc:`comments` for where
 each comment lands.
-
-
-Changes in Release A
-====================
-
-Two behaviors changed. Both make line comments behave the way block comments
-already did, so they are fixes rather than breaks -- but they change output:
-
-* **A blank line now breaks a line-comment association.** Previously the rule
-  was enforced for block comments only, so a line comment attached across any
-  amount of blank space.
-
-* **Separated line-comment blocks are no longer concatenated.** Previously every
-  line comment preceding a declaration was joined into one string, regardless of
-  the blank lines between them.
-
-In addition, output that was previously unusable is now correct: markers are
-stripped for every form, continuation stars are removed at any indentation
-depth, and the body is dedented. Text that used to arrive with ``*`` markers and
-full source indentation now arrives as clean reStructuredText.
-
-Finally, a comment on the same line as the preceding construct no longer leaks
-into the next declaration's documentation.

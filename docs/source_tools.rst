@@ -103,7 +103,10 @@ Example: strip trailing whitespace from comments
             out = []
             for t in tokens.tokenize(src):
                 if t.channel == tokens.CHANNEL_SL_COMMENT:
-                    out.append(t.text.rstrip() + "\n")
+                    # the newline is part of the token, except at the end of
+                    # a file that has none
+                    body = t.text.rstrip("\r\n")
+                    out.append(body.rstrip() + t.text[len(body):])
                 else:
                     out.append(t.text)
             return "".join(out)
@@ -121,6 +124,8 @@ constructed, so ``compile if`` is never evaluated and nothing is folded.
 Every terminal node carries an index into :attr:`Cst.tokens`, and every rule
 node carries the range of token indices it spans, so a consumer moves between
 structure and text freely::
+
+    from pssparser import cst
 
     tree = cst.parse(src)
     for node in tree.root.walk():
@@ -168,16 +173,15 @@ Block comments do not nest
     code.  A "comment out this region" feature built on the opposite
     assumption produces broken source.
 
-An unterminated block comment is not an error
-    ``/* a`` with no close lexes as ``TOK_DIV``, ``TOK_ASTERISK``, ``ID`` --
-    three ordinary tokens, with ``num_errors`` still zero.  Do not use
-    ``num_errors`` as an "is this file sane" check; detecting this needs the
-    parser.
+An unterminated block comment is one comment token
+    ``/* a`` with no close is a single ``ML_COMMENT`` that runs to the end of
+    the file, with ``num_errors`` still zero.  Do not use ``num_errors`` as an
+    "is this file sane" check: it is the parser that reports the missing
+    ``*/``.
 
 ``//@`` is an ordinary comment
-    A ``TOK_COMMENT_AT`` rule for a comment-form annotation once existed in
-    the grammar.  It was unreachable -- ``SL_COMMENT`` matches longer and wins
-    -- and the LRM defines no such annotation, so it has been removed.
+    The LRM defines no comment form of an annotation, so ``//@`` is an
+    ``SL_COMMENT`` like any other.
 
 Escaped identifiers are terminated by whitespace
     In ``\abc def``, the space is not part of the ``ESCAPED_ID`` token, and

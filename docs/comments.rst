@@ -15,12 +15,12 @@ Two knobs
 
    from pssparser import Parser
 
-   Parser(collect_docstrings=True)   # the doc comment on a declaration
+   Parser(collect_docstrings=True)   # the comment that documents a node
    Parser(collect_comments=True)     # every comment, statements included
 
-``collect_docstrings`` populates :py:meth:`getDocstring` on declarations. This
-is the older and narrower of the two: one string per declaration, and nothing
-at all on a statement. :doc:`doc_comments` covers it in full -- which comment
+``collect_docstrings`` populates :py:meth:`getDocstring` on declarations and
+statements. This is the narrower of the two: one string per node, the comment
+that documents it. :doc:`doc_comments` covers it in full -- which comment
 form is recognized, and how the text is unwrapped.
 
 ``collect_comments`` populates ``getComments()`` on **every** ``ScopeChild`` --
@@ -139,7 +139,9 @@ Normalization
 ``getText()`` returns the comment with its markers removed:
 
 * ``//`` and at most one following space are stripped, so the relative indent
-  of a run of ``//`` lines survives.
+  of a run of ``//`` lines survives. Only the two slashes go: ``/// Step`` gives
+  ``/ Step``. For a doc comment on a construct, ``getDocstring()`` has the text
+  with the whole marker removed.
 * ``/* */`` loses its delimiters; a ``/**`` block also loses the ``*`` gutter on
   every line. Blank lines at either end go, trailing whitespace per line goes,
   and the common leading indent is removed -- so a block indented four levels
@@ -159,9 +161,7 @@ A doc comment sits above the whole declaration, which means above ``rand``,
     rand int len;
 
 These qualifiers are parsed by a rule outside the declaration itself, and the
-comment is found relative to the outermost token, not to the type. Releases
-before pssparser 3.0.3 looked left of the type, found the qualifier beside it, and
-collected nothing.
+comment is found relative to the outermost token, not to the type.
 
 Enum items carry comments too::
 
