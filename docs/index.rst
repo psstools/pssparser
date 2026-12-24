@@ -54,7 +54,7 @@ Where to go next
 * :doc:`lint`: the lint rules, and how to choose which ones report.
 * :doc:`ast_usage_guide`: walk the AST from your own program.
 * :doc:`typescript_api`: use the parser in Node or a browser, through
-  WebAssembly. It is not on npm yet; build it from a checkout.
+  WebAssembly (``npm install @psstools/pssparser``).
 
 Supported standard
 ------------------

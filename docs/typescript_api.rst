@@ -37,8 +37,7 @@ runtime forced it:
    ``markers``, ``link()``, ``root``, ``userUnits()``, ``fileMap()``,
    ``getProfileInfo()`` and the ``ASTUtils`` helpers are all implemented, and
    both the per-unit AST and the linked tree are checked against the native
-   parser node for node and field for field (`Verification`_). The package is
-   not published to npm yet, and
+   parser node for node and field for field (`Verification`_).
    ``Marker.code`` is expected to become required before 1.0 — see `Roadmap`_.
 
 
@@ -48,25 +47,12 @@ Getting started
 Install
 ^^^^^^^
 
-The package is not yet published to npm. Build it from a checkout:
-
-.. code-block:: bash
-
-   ivpm update -d ts-build        # see Building below
-
-   cd ts
-   npm install
-   npm run generate               # AST classes + the .wasm
-   npm test
-
-Once published, consumers will need only:
-
 .. code-block:: bash
 
    npm install @psstools/pssparser
 
-The published package carries the ``.wasm`` binary and has no runtime
-dependencies. Node 18 or later.
+The package carries the ``.wasm`` binary and has no runtime dependencies. Node
+18 or later. To build it from a checkout instead, see `Building`_.
 
 A first parse
 ^^^^^^^^^^^^^
@@ -1172,8 +1158,7 @@ Known gaps in verification
 
 Before 1.0
    The marker-catalogue work, which makes ``Marker.code`` required. That is a
-   breaking change, which is the argument for doing it before the package is
-   published rather than after.
+   breaking change.
 
 
 See also

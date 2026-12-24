@@ -43,8 +43,8 @@ stream and concrete syntax tree pssfmt reads in Python (`src/Fmt.ts`). Token
 texts join back to the input, comments and whitespace included; `start`,
 `stop` and `col` are code points, `utf16Start`/`utf16End` index the JS string.
 
-Not published to npm yet, and `Marker.code` is expected to become required
-before 1.0 (`ts-wasm-impl-plan.md` Phase 5). The core already gives every
+`Marker.code` is expected to become required before 1.0
+ (`ts-wasm-impl-plan.md` Phase 5). The core already gives every
 marker the code the CLI reports, and `Parser.catalog()` documents each code
 (summary, detail, severity, documentation URL) for hover and
 `codeDescription`.
