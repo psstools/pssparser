@@ -535,8 +535,8 @@
     null
    ],
    "file": ".github/workflows/ci.yml",
-   "sha256": "eae453a02a799a03d9f43b518c8e7e2feda518405f7e336c34fd2d6ae50eb65a",
-   "len": 78730
+   "sha256": "328cfe749d60c5318c0825d5ada357a8907230719d8d1cbce43f27f4aed1b2c8",
+   "len": 78743
   },
   {
    "id": "yaml-map:.github/workflows/ci.yml",
@@ -546,8 +546,8 @@
     null
    ],
    "file": ".github/workflows/ci.yml",
-   "sha256": "0fa31d311e3b1d5ab1409cd3b45698ab454f2d63bf6e31fa25ad89b086c5642c",
-   "len": 235196
+   "sha256": "8357294a4c0bfd445c31691282eaccd20caad985895a1c88aa6d361b2402e05c",
+   "len": 235287
   },
   {
    "id": "yaml-file:.github/workflows/dco.yml",
@@ -594,6 +594,28 @@
    "len": 987
   },
   {
+   "id": "yaml-file:.github/workflows/pages.yml",
+   "fn": "YamlLoad",
+   "args": [
+    ".github/workflows/pages.yml",
+    null
+   ],
+   "file": ".github/workflows/pages.yml",
+   "sha256": "9e938fa4e5acd4514a9ea3c7b54ce62e68bbf34c95c4945ee02a42172945c5d1",
+   "len": 10858
+  },
+  {
+   "id": "yaml-map:.github/workflows/pages.yml",
+   "fn": "YamlSourceMaps",
+   "args": [
+    ".github/workflows/pages.yml",
+    null
+   ],
+   "file": ".github/workflows/pages.yml",
+   "sha256": "6709741b94682aba770e55fd3c4b0123c4fa8138a80d84840b055b23f0dd8597",
+   "len": 19594
+  },
+  {
    "id": "yaml-file:.forgejo/workflows/ci.yml",
    "fn": "YamlLoad",
    "args": [
@@ -601,8 +623,8 @@
     null
    ],
    "file": ".forgejo/workflows/ci.yml",
-   "sha256": "e0c1dfaf6dfa21eaa7c5aeade3393c5d939bd395dc558ba1522268cb1fa55abc",
-   "len": 27420
+   "sha256": "fe7f2a43c87efa90e7eada101526fcdbeb21d51249ed9606cc97cd09ceb178cd",
+   "len": 27433
   },
   {
    "id": "yaml-map:.forgejo/workflows/ci.yml",
@@ -612,8 +634,8 @@
     null
    ],
    "file": ".forgejo/workflows/ci.yml",
-   "sha256": "54207ce6263a62c773a89c3d5aec0aba73c5fde79eafa56e55aa818e9713092f",
-   "len": 81795
+   "sha256": "5b62dbd52f11218a8894b92d5a60584eed6ccb0cc1d63e41d959243d820e36e3",
+   "len": 81886
   },
   {
    "id": "yaml-file:.forgejo/workflows/conformance.yml",
@@ -623,8 +645,8 @@
     null
    ],
    "file": ".forgejo/workflows/conformance.yml",
-   "sha256": "5b8f82e0364b97d369b7bf8ed0ba3b9fbf867471b9ff162469420e143a5e8876",
-   "len": 12679
+   "sha256": "c732866e8e3d26ccff37026a591a164666ffff153217a5b64d238bd6028d2b73",
+   "len": 13782
   },
   {
    "id": "yaml-map:.forgejo/workflows/conformance.yml",
@@ -634,8 +656,8 @@
     null
    ],
    "file": ".forgejo/workflows/conformance.yml",
-   "sha256": "a71961db09f37e29b01783661b35f4edfd6ac3581d4cdf5b6bae55921bbef229",
-   "len": 59856
+   "sha256": "ed6090fb8ea19b21d3075b7313135abfcd03498b48c4cdad831c2a6cad428da9",
+   "len": 67319
   },
   {
    "id": "yaml-file:ivpm.yaml",
