@@ -5,8 +5,7 @@ Quickstart
 Installing pssparser
 ========================
 
-pssparser is most easily installed as a Python 
-package from PyPI. To install, run the following command:
+Install pssparser from PyPI:
 
 .. code-block:: console
 
@@ -17,8 +16,7 @@ Wheels are published for Linux, macOS and Windows, for Python 3.10 and newer.
 Trying pssparser
 ====================
 
-pssparser provides the `Parser` utility class to simplify
-the process of parsing and linking PSS content from a Python script.
+The ``Parser`` class parses and links PSS from a Python script:
 
 .. code-block:: python
 
@@ -36,17 +34,11 @@ the process of parsing and linking PSS content from a Python script.
 
    root = parser.link()
 
-The above snippet is incredibly simple, but shows the basic flow of
-parsing and linking PSS content. 
-
-- The `parses` method accepts a list of tuples, each containing a filename
-  and the content to parse. The `parses` method raises an exception if 
-  syntax errors are encountered in any file,
-- The `link` method resolves references between the files and returns 
-  a linked symbol tree for further processing.
-
-
-
+- ``parses`` takes a list of tuples, each a file name and the text to parse.
+  It raises ``ParseException`` if any of them has a syntax error. To read
+  files from disk, use ``parse`` with a list of paths.
+- ``link`` resolves references between the files and returns the root of the
+  linked symbol tree. :doc:`ast_usage_guide` shows how to walk it.
 
 Configuring the checks
 ======================
@@ -66,7 +58,7 @@ the repository:
    error = true              # warnings fail the build
 
    [severity]
-   PSS110 = "off"            # ...except this one
+   LINT402 = "off"           # ...except this rule, which does not run
 
 pssparser searches upward from the working directory, so the file applies
 from anywhere in the tree.  To see exactly what is in effect and where each

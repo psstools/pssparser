@@ -211,10 +211,13 @@ These flags do **not** require source files.
 
     .. code-block:: text
 
-       Installed extensions (1):
+       Installed extensions (2):
          example-rules 0.1.0 [pss-rule-collection]
            Example rule collection: component and package naming
            checkers: component-naming, package-naming
+         lint 3.9.0 [pssparser] (bundled with pssparser)
+           pssparser's bundled lint rules
+           checkers: (none)
 
 ``--describe-checker NAME``
     Print everything known about one checker — its description, the
@@ -225,6 +228,7 @@ These flags do **not** require source files.
 
     This is the answer to "what can I configure here?"; ``--list-checkers``
     is a one-line-per-checker summary and deliberately does not carry it.
+    The example is the checker of :doc:`example_single_checker`, installed.
 
     .. code-block:: bash
 
@@ -235,7 +239,7 @@ These flags do **not** require source files.
        naming-convention
          Warn when action or struct type names do not start with uppercase
 
-       Provided by: example-rules 0.1.0
+       Provided by: naming-convention 0.1.0
 
        Markers:
          PSC001     [warning]  Action type name does not follow the configured style
@@ -243,7 +247,7 @@ These flags do **not** require source files.
 
        Options:
          exempt           string-list  default: []
-           Glob patterns for type names to skip, e.g. 'legacy_*'.
+           Glob patterns for type names to skip, e.g. 'legacy_*'. Useful while migrating an existing codebase.
          style            string       default: 'PascalCase'
            Naming style required for action and struct types.
            one of: PascalCase, snake_case
@@ -427,12 +431,12 @@ Schema
 
    [severity]
    PSC001 = "error"                                # promote a plug-in warning
-   PSS114 = "off"                                  # drop it entirely
+   LINT402 = "off"                                 # do not run this rule
 
    [warnings]
    error    = true                                 # -Werror
-   # error  = ["PSS110"]                           # ...or -Werror=PSS110
-   no-error = ["PSS111"]                           # -Wno-error=PSS111
+   # error  = ["LINT601"]                          # ...or -Werror=LINT601
+   no-error = ["LINT403"]                          # -Wno-error=LINT403
    none     = false                                # --no-warnings
 
    [checker.naming-convention]                     # NOTE: singular "checker"
@@ -469,7 +473,10 @@ One restriction: **a core error cannot be downgraded.**  A core error means
 the model could not be built — the parse and link failure paths return a
 forced exit code of 1 with no linked AST — so silencing one would report
 success for a run that compiled nothing.  Attempting it is a config error
-naming the key, not a silent no-op.
+naming the key, not a silent no-op.  The exception is an error that a
+language extension can accept and that ``--describe`` marks *demotable*,
+such as ``PSS157``: re-levelling it enables the extension (see
+:doc:`extensions`).
 
 Per-checker options
 -------------------

@@ -33,7 +33,7 @@ Lint runs with every parse.  Which rules report is chosen by a **profile**:
    * - ``minimal`` (default)
      - The warnings pssparser reported before lint existed (``LINT301``,
        ``LINT401``-``404``, ``LINT501``, ``LINT601``-``602``; ``LINT101`` has
-       since become the error ``PSS130``, ruling R22).
+       since become the error ``PSS130``).
    * - ``recommended``
      - ``minimal`` plus the ``correctness``, ``suspicious``,
        ``portability`` and ``simplify`` tiers.
@@ -82,6 +82,10 @@ Each rule's **tier** gives its default severity:
 * ``style`` rules are ``hint``, hidden unless ``--show-hints`` -- or unless
   the rule is selected by its ID, name, ID band or namespace (``select =
   ["ACME"]``, ``--select LINT301``): naming a rule is a request to see it.
+
+One rule differs: ``LINT402`` is in the ``style`` tier but is a ``warning``,
+as it was before lint had tiers.  ``pssparser --explain`` gives each rule's
+default severity.
 
 Lint never defaults to ``error``: an error means the LRM says so.  To make
 lint fail a build, promote it -- for everything, a tier, or one rule:
@@ -364,7 +368,7 @@ GitHub code scanning, from SARIF:
 
    - run: pssparser --format sarif --lint-profile recommended src/*.pss > pssparser.sarif
      continue-on-error: true
-   - uses: github/codeql-action/upload-sarif@v3
+   - uses: github/codeql-action/upload-sarif@v4
      with:
        sarif_file: pssparser.sarif
 

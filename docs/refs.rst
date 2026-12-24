@@ -114,11 +114,8 @@ Known gaps
 ----------
 
 The linker does not yet bind every kind of name. On legal input those are
-reported as ``unresolved`` rather than dropped, and
-``tests/python/baselines/occurrences.json`` records them for the test corpus:
-activity labels (``L.a``), ``bind`` operands and names inside covergroup
-bodies. A ``symbol`` declaration's own name has no location yet
-(``docs/design/known-issues.md`` R-SYMNAME).
+reported as ``unresolved`` rather than dropped: activity labels (``L.a``), ``bind`` operands and names inside covergroup
+bodies. A ``symbol`` declaration's own name has no location yet.
 
 ``compile if``
 --------------
@@ -152,5 +149,9 @@ to its list of ``ExportFunction`` statements.
 
 Exporting a component's instance function is an extension to 20.4.2, and the
 linker reports it as LINT301 ``exported-instance-function``. A project that
-relies on the extension waives it in ``.pssparser.toml``, for example
-``ignore = ["exported-instance-function"]``.
+relies on the extension turns the rule off in ``.pssparser.toml``:
+
+.. code-block:: toml
+
+    [lint]
+    ignore = ["exported-instance-function"]

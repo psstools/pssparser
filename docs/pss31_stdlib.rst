@@ -419,7 +419,7 @@ when the check lands. Tracked as ``CL-S4`` in
 ``docs/design/known-issues.md``.
 
 ``pure`` *is* checked, in the contexts where the LRM requires it — see
-``PSS114`` in :doc:`checker_plugin_guide`.
+``PSS114`` in :doc:`markers`.
 
 Departures from Annex C
 -----------------------

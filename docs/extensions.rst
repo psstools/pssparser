@@ -11,7 +11,7 @@ intended" and never covers an error (:doc:`waivers`); an extension says
 
 Every use of an extension is reported, so a run shows how much of the dialect
 a model uses, and an enabling form that no longer accepts anything is
-reported too.  The design is in ``docs/design/extensions.md``.
+reported too. 
 
 The extensions
 ==============

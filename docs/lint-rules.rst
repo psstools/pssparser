@@ -67,10 +67,12 @@ constraint. Inside ``with { ... }``, a name means the traversed
 action's field first, and the enclosing action's only when the
 traversed action has none (13.1.4). So in
 
-    action test {
-      rand bit[32] size;
-      activity { do write_a with { size == size; } }
-    }
+.. code-block:: pss
+
+   action test {
+     rand bit[32] size;
+     activity { do write_a with { size == size; } }
+   }
 
 both ``size``s are ``write_a``'s, and the constraint is a tautology.
 The intent was ``size == this.size``: ``this`` is the enclosing action.
@@ -537,7 +539,9 @@ A function that returns a value may be called as a statement, and
 the value is then thrown away. That is legal, but the LRM recommends
 casting the call to ``void`` to say so (20.2.7, 20.7.4):
 
-    (void)alloc_buffer(size);
+.. code-block:: pss
+
+   (void)alloc_buffer(size);
 
 Without the cast, a reader cannot tell a value dropped on purpose
 from a forgotten assignment.
@@ -591,8 +595,10 @@ run and not in another (21.1.3).
 Call the function first, keep its result in a variable, and pass
 the variable:
 
-    int id = alloc_id();
-    message(LOW, "next id = ", id);
+.. code-block:: pss
+
+   int id = alloc_id();
+   message(LOW, "next id = ", id);
 
 A function counts as free of side effects when it is declared
 ``pure``, or a ``pure component`` declares it (``is_pure``). A message of

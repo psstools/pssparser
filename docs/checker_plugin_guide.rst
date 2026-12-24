@@ -35,10 +35,11 @@ disabled.
 Writing a Checker
 =================
 
-Below is a complete, real-world example — a naming-convention checker that
+Below is a complete checker: a naming-convention rule that
 warns when ``action`` or ``struct`` type names do not start with an uppercase
-letter.  The full source lives in ``examples/pss_naming_checker/``, walked
-through in :doc:`example_single_checker`.
+letter.  :doc:`example_single_checker` walks through a fuller version, with
+options and tests, from the repository's
+`examples/pss_naming_checker <https://github.com/psstools/pssparser/tree/master/examples/pss_naming_checker>`__.
 
 .. code-block:: python
 
@@ -166,9 +167,6 @@ Whether a marker originates in the C++ parser/linker or from
     C++-emitted markers not yet migrated to carry their own ID, it is filled
     in downstream by pattern-matching against ``core_checker.py``'s
     ``marker_defs`` and may be entirely absent if no pattern matches.
-
-   ``context.global_scopes`` contains only the user-supplied source files;
-   the built-in PSS library scopes are filtered out automatically.
 
 Declaring Markers
 =================
@@ -350,90 +348,7 @@ Core IDs are allocated in bands:
 
 A ``PSS`` ID is always an error.
 
-The table below is a representative sample, not the full catalogue --
-:doc:`markers` is generated straight from ``marker_defs`` and cannot drift.
-
-.. list-table::
-   :header-rows: 1
-   :widths: 12 12 76
-
-   * - ID
-     - Severity
-     - Summary
-   * - ``PSS001``
-     - error
-     - Syntax error (unclassified fallback -- see the PSS020 sub-band above
-       for the classified cases)
-   * - ``PSS020``
-     - error
-     - Expected specific punctuation before this token
-   * - ``PSS002``
-     - error
-     - Unknown symbol reference
-   * - ``PSS003``
-     - error
-     - Duplicate symbol declaration (the ``duplicate declaration of '...'``
-       variant is currently emitted as a warning)
-   * - ``PSS004``
-     - error
-     - Symbol or ref-path resolution failure
-   * - ``PSS005``
-     - error
-     - Cannot extend unknown type or enum
-   * - ``PSS006``
-     - error
-     - Wrong number of arguments in a call (built-in ``string`` methods
-       included; collection methods other than ``push_back`` are not yet
-       checked)
-   * - ``PSS007``
-     - error
-     - Argument type mismatch in a call (by broad category -- numeric, string,
-       aggregate -- not by exact type)
-   * - ``PSS008``
-     - error
-     - Call to something that is not a function (a field, variable, or
-       parameter)
-   * - ``PSS100``
-     - error
-     - Annotation is not attached to a model element
-   * - ``PSS102``
-     - error
-     - Annotation initializer is not a constant expression
-   * - ``PSS105``
-     - error
-     - Illegal ``mutable`` qualifier
-   * - ``PSS106``
-     - error
-     - Exec block tag not permitted on this exec kind
-   * - ``PSS107``
-     - error
-     - Member selection on a slice
-   * - ``PSS108``
-     - error
-     - Unterminated ``{{`` mustache in a triple-quoted string
-   * - ``PSS109``
-     - error
-     - Mustache content does not parse as an expression
-   * - ``PSS110``
-     - error
-     - Unterminated or malformed template directive or comment; unclosed
-       block at end of string
-   * - ``PSS111``
-     - error
-     - Template block directive out of place (a ``{%%}`` too many, or an
-       ``else`` with no ``if``)
-   * - ``PSS112``
-     - error
-     - Template assignment target is not a template local
-   * - ``PSS113``
-     - error
-     - Template expression is not of scalar type
-   * - ``PSS114``
-     - error
-     - Non-pure function called from a template string
-   * - ``PSS115``
-     - error
-     - Non-constant template string where a constant is required
+:doc:`markers` lists every ID with its severity and full text.
 
 ``PSS108``–``PSS115`` are the triple-quoted-string diagnostics (PSS 3.1
 §4.7.1); see :doc:`pss31_features`.  ``PSS108`` and ``PSS109`` carry an inline
@@ -523,8 +438,9 @@ The key (``acme-rules``) is the *extension* name, shown by
 ``pssparser --list-extensions``.  Installing the package is all a user has to
 do: every checker it contributes runs by default, with no flags.
 
-A working example lives in ``examples/pss_rule_collection/``, walked through
-in :doc:`example_rule_collection`.
+A working example is
+`examples/pss_rule_collection <https://github.com/psstools/pssparser/tree/master/examples/pss_rule_collection>`__,
+walked through in :doc:`example_rule_collection`.
 
 The registry object
 -------------------
@@ -876,7 +792,11 @@ Then check a directory of them:
 
 ``check_fixture_dir`` raises ``AssertionError`` listing every failing file,
 with the missing and unexpected findings of each.  ``checkers=`` registers a
-checker that is not installed; ``rules=`` takes selectors for lint rules to
+checker that is not installed.  Leave it out when the package that declares
+the checker's entry point is installed where the tests run: the checker is
+then already registered, and adding it again is a ``PSSP008`` duplicate-ID
+error.  (Or set ``PSSPARSER_NO_EXTENSIONS=1`` and keep ``checkers=``.)
+``rules=`` takes selectors for lint rules to
 enable, since tiered lint rules otherwise report only when their profile
 does.
 

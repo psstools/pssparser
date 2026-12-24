@@ -13,6 +13,7 @@ documented by their own packages (see docs/checker_plugin_guide.rst).
 from __future__ import annotations
 
 import sys
+import textwrap
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parent.parent
@@ -94,16 +95,24 @@ def builtin_rules():
 
 _FENCE = re.compile(r"^```[ \t]*(\w*)[ \t]*\n(.*?)^```[ \t]*$", re.M | re.S)
 _CODE_SPAN = re.compile(r"(?<!`)`([^`\n]+)`(?!`)")
+_INDENTED = re.compile(r"(?<=\S\n\n)((?: {4}.*\n|\n(?= {4}))+)", re.M)
 _LINK = re.compile(r"\[([^\]\n]+)\]\(([^)\s]+)\)")
 
 
 def md_to_rst(text: str) -> str:
     """A declarative rule's ``doc:`` (Markdown) as reStructuredText: fenced
-    code blocks, code spans and links; paragraphs and lists are the same in
+    and indented code blocks, code spans and links; paragraphs and lists are the same in
     both."""
     def fence(m):
         lang = m.group(1) or "pss"
         return f".. code-block:: {lang}\n\n{_indent(m.group(2).rstrip())}"
+    def indented(m):
+        # A list item's continuation is indented too, and is not code.
+        before = text[:m.start()].rstrip("\n").rsplit("\n\n", 1)[-1]
+        if re.match(r"\s|[*+-] |\d+\. ", before):
+            return m.group(0)
+        return f"```\n{textwrap.dedent(m.group(1)).rstrip()}\n```\n"
+    text = _INDENTED.sub(indented, text)
     parts = []
     last = 0
     for m in _FENCE.finditer(text):

@@ -3,7 +3,9 @@ pss_rule_collection — example ``pssparser`` **extension**
 
 A worked example of shipping a *collection* of checkers as one installable
 package, using the ``pssparser.extensions`` entry point.  Read it together
-with ``docs/checker_plugin_guide.rst``.
+with the
+`Checker Plug-in Guide
+<https://psstools.github.io/pssparser/checker_plugin_guide.html>`__.
 
 For the simpler case — one checker, one entry point — see
 ``examples/pss_naming_checker/`` instead.  Both mechanisms are supported; this
@@ -40,10 +42,13 @@ Confirm it was picked up::
 
 ::
 
-    Installed extensions (1):
+    Installed extensions (2):
       example-rules 0.1.0 [pss-rule-collection]
         Example rule collection: component and package naming
         checkers: component-naming, package-naming
+      lint 3.9.0 [pssparser] (bundled with pssparser)
+        pssparser's bundled lint rules
+        checkers: (none)
 
 Now just run the linter.  **No flags are needed** — installing an extension is
 what makes its rules available::
@@ -119,9 +124,9 @@ Three details worth copying:
 
 **Choosing marker IDs.**  IDs are globally unique across the core and every
 installed extension; a collision is a ``PSSP008`` **error** and costs the
-losing checker its registration.  Pick an unused prefix — three letters plus
-three digits is the convention, ``PRC001`` here.  The ``PSS`` prefix is
-reserved for the built-in core checker.
+losing checker its registration.  Pick an unused namespace of two to
+five capital letters, followed by three digits: ``PRC001`` here.  ``PSS``,
+``PSSP``, ``PSSX`` and ``LINT`` are reserved for pssparser.
 
 **The checker classes themselves** are ordinary ``CheckerBase`` subclasses,
 identical to what a single-checker plug-in would contain.  Nothing about

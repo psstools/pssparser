@@ -70,61 +70,71 @@ A program can read the supported revisions from ``pssparser.SUPPORTED_LRM``;
 
 .. toctree::
    :maxdepth: 2
-   :caption: Getting Started:
+   :caption: Getting started
 
    quickstart
-   typescript_api
    cli
+   typescript_api
+
+.. toctree::
+   :maxdepth: 2
+   :caption: Checking models
+
    lint
    waivers
    extensions
-   source_tools
-   refs
-   doc_comments
-   comments
-   annotations
+   lint-rule-authoring
    checker_plugin_guide
    example_single_checker
    example_rule_collection
-   pss30_migration
+
+.. toctree::
+   :maxdepth: 2
+   :caption: Using the Python API
+
+   ast_usage_guide
+   refs
+   annotations
+   doc_comments
+   comments
+   source_tools
+
+.. toctree::
+   :maxdepth: 2
+   :caption: PSS 3.1
+
+   pss31_features
+   pss31_stdlib
    pss31_migration
 
 .. toctree::
    :maxdepth: 2
-   :caption: PSS 3.1 Features:
-
-   pss31_features
-   pss31_stdlib
-
-.. toctree::
-   :maxdepth: 2
-   :caption: PSS 3.0 Features:
+   :caption: PSS 3.0
 
    pss30_features
    pss30_api
+   pss30_migration
 
 .. toctree::
    :maxdepth: 2
-   :caption: Developer Documentation:
+   :caption: Reference
 
-   pss30_architecture
-   ast_structure
-   ast_usage_guide
-   ast_class_hierarchy
-   sanitizers
-
-.. toctree::
-   :maxdepth: 2
-   :caption: Reference:
-
-   reference_api_docs
-   ast/index
    markers
    lint-rules
-   lint-rule-authoring
    lint-functions
    lint-nodes
    diagnostics-json
+   reference_api_docs
+   ast/index
+
+.. toctree::
+   :maxdepth: 2
+   :caption: Working on pssparser
+
+   ast_structure
+   ast_class_hierarchy
+   pss30_architecture
+   sanitizers
 
 Related tools
 -------------

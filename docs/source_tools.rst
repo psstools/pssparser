@@ -103,7 +103,7 @@ Example: strip trailing whitespace from comments
             out = []
             for t in tokens.tokenize(src):
                 if t.channel == tokens.CHANNEL_SL_COMMENT:
-                    out.append(t.text.rstrip() + "\\n")
+                    out.append(t.text.rstrip() + "\n")
                 else:
                     out.append(t.text)
             return "".join(out)
@@ -180,7 +180,7 @@ An unterminated block comment is not an error
     -- and the LRM defines no such annotation, so it has been removed.
 
 Escaped identifiers are terminated by whitespace
-    In ``\\abc def``, the space is not part of the ``ESCAPED_ID`` token, and
+    In ``\abc def``, the space is not part of the ``ESCAPED_ID`` token, and
     it is not optional: deleting it would run the identifier into what
     follows.
 
@@ -188,8 +188,8 @@ Triple-quoted strings are one token, verbatim
     An ``exec`` target-template payload arrives as a single
     ``TRIPLE_DOUBLE_QUOTED_STRING`` whose text is byte-identical to the
     source.  Nothing inside is tokenized, so nothing inside can be reformatted
-    by accident.  There is no escape character (PSS 4.7): ``"""x\\"""`` ends at
-    the ``"""``, with content ``x\\``.
+    by accident.  There is no escape character (PSS 4.7): ``"""x\"""`` ends at
+    the ``"""``, with content ``x\``.
 
 Line numbers count LF
     Under lone-CR line endings every token reports line 1.  Offsets are

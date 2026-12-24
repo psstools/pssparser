@@ -3,7 +3,9 @@ pss_naming_checker — example ``pssparser`` checker plug-in
 
 This directory contains a fully-working example of a third-party checker
 plug-in for ``pssparser``.  Read it together with
-``docs/checker_plugin_guide.rst`` to understand how to build your own.
+the
+`Checker Plug-in Guide
+<https://psstools.github.io/pssparser/checker_plugin_guide.html>`__ to understand how to build your own.
 
 
 What it does
