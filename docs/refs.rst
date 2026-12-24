@@ -79,18 +79,18 @@ nothing are not occurrences: the kind in ``exec body``, and the language tag in
 A **closed set**: a client that meets a value it does not know should fail,
 not guess. The members compare equal to their string values.
 
-=============  ==============================================================
-``user``       Bound to a declaration in a user file.
-``library``    Bound to a standard-library declaration (fileid 0).
-``builtin``    A built-in with no source declaration: ``comp``, ``this``,
-               collection methods (``push_back``), built-in types
-               (``list``), covergroup ``option.<name>``. ``decl`` is
-               ``None`` or a synthetic node with no location.
-``unresolved`` Not bound. ``decl`` is ``None``.
-``dependent``  Not bound, inside a generic template body, where what the name
-               means depends on a template parameter (``t.x`` with
-               ``type T``). ``decl`` is ``None``.
-=============  ==============================================================
+==============  ==============================================================
+``user``        Bound to a declaration in a user file.
+``library``     Bound to a standard-library declaration (fileid 0).
+``builtin``     A built-in with no source declaration: ``comp``, ``this``,
+                collection methods (``push_back``), built-in types
+                (``list``), covergroup ``option.<name>``. ``decl`` is
+                ``None`` or a synthetic node with no location.
+``unresolved``  Not bound. ``decl`` is ``None``.
+``dependent``   Not bound, inside a generic template body, where what the name
+                means depends on a template parameter (``t.x`` with
+                ``type T``). ``decl`` is ``None``.
+==============  ==============================================================
 
 Templates
 ---------

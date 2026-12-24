@@ -174,6 +174,11 @@ setup_args = dict(
     version=version,
     author="Matthew Ballance",
     author_email="matt.ballance@gmail.com",
+    url="https://psstools.github.io/pssparser/",
+    project_urls={
+        "Documentation": "https://psstools.github.io/pssparser/",
+        "Source": "https://github.com/PSSTools/pssparser",
+    },
     # SPDX identifier.  Every release up to 3.1.6 shipped with NO license
     # metadata at all -- neither `License` nor `License-Expression` -- so
     # anything resolving the package from PyPI alone saw an unlicensed

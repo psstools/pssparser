@@ -1,21 +1,28 @@
+# pssparser
 
-# PSSParser
-This project provides a ANTLR4-based parser for the Accellera PSS language. 
-It also provides an AST (data model) for processing the result of the parser.
+pssparser parses, links and checks source written in the Accellera Portable
+Test and Stimulus Standard (PSS). Use the `pssparser` command to find errors
+and likely mistakes in PSS files, or the Python, C++ and TypeScript APIs to
+build tools on its linked syntax tree (AST).
+
+**Documentation: <https://psstools.github.io/pssparser/>**
+
+```bash
+pip install pssparser
+pssparser model.pss
+```
 
 ## Supported standard
 
 pssparser supports **PSS 3.1** (the Public Review Draft of 2026-08-28). PSS 3.0
 syntax that 3.1 removed is rejected; see
-[docs/pss31_migration.rst](docs/pss31_migration.rst).
+[Migrating to PSS 3.1](https://psstools.github.io/pssparser/pss31_migration.html).
 
 The pssparser version is not the LRM revision. Major releases are for large
 changes, including support for a new LRM revision; minor releases for medium
 changes; patch releases for small changes and fixes. To check from a program,
 read `pssparser.SUPPORTED_LRM`; `pssparser --version` prints it on its second
 line.
-
-[![Build Status](https://dev.azure.com/mballance/psstools/_apis/build/status/PSSTools.pssparser?branchName=master)](https://dev.azure.com/mballance/psstools/_build/latest?definitionId=15&branchName=master)
 
 ## Agent skills
 
@@ -52,5 +59,5 @@ pssparser --checker naming-convention model.pss
 pssparser --load-checker myproject.rules:StyleChecker model.pss
 ```
 
-See [docs/checker_plugin_guide.rst](docs/checker_plugin_guide.rst) for a
+See [the checker plug-in guide](https://psstools.github.io/pssparser/checker_plugin_guide.html) for a
 full guide to writing and registering checker plug-ins.

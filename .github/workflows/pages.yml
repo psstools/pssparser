@@ -1,0 +1,110 @@
+# Publishes this repo's documentation to GitHub Pages at
+# https://psstools.github.io/pssparser/ (Pages build_type=workflow; there is no
+# gh-pages branch). Docs are not a release: they follow the default branch.
+# The deploy job is guarded to github.com so a Forgejo runner never attempts it;
+# the mirror tooling sanctions this file through docs_publisher = "github-pages"
+# in sync-policy.toml.
+name: Pages
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # The manylinux container and the cp312 build steps of ci.yml's ci-linux
+    # job. docs/conf.py uses autodoc to import pssparser.ast and
+    # pssparser.core -- compiled Cython extensions that exist only in a built
+    # wheel -- so the wheel is built and installed before Sphinx runs, exactly
+    # as the Forgejo docs job does. A bare source-tree build yields an empty
+    # API reference while Sphinx still exits 0.
+    container: quay.io/pypa/manylinux_2_28_x86_64
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          set -eu
+          yum install -y libuuid-devel java-11-openjdk-devel
+          /opt/python/cp312-cp312/bin/python -m pip install ninja wheel cython setuptools ivpm ivpm-build build auditwheel
+      - name: Fetch source dependencies
+        run: |
+          export IVPM_PYTHON=/opt/python/cp312-cp312/bin/python
+          ${IVPM_PYTHON} -m ivpm update -j 1 -a
+      - name: Build packages
+        # Primes build/ before the wheel build; see ci.yml ("Build packages")
+        # for why setup.py needs build/lib*/libantlr4-runtime.so* to exist.
+        run: |
+          export PATH=/opt/python/cp312-cp312/bin:$PATH
+          mkdir build
+          cd build
+          cmake .. -GNinja -DCMAKE_BUILD_TYPE=Release
+          ninja
+      - name: Build and repair the cp312 wheel
+        run: |
+          /opt/python/cp312-cp312/bin/python -m build --wheel --no-isolation
+          for whl in dist/*.whl; do
+            /opt/python/cp312-cp312/bin/auditwheel repair "$whl"
+            rm "$whl"
+          done
+          cp wheelhouse/*.whl dist
+          ls -la dist
+      - name: Build HTML docs
+        run: |
+          P=/opt/python/cp312-cp312/bin/python
+          $P -m venv /tmp/docsenv
+          /tmp/docsenv/bin/pip install -q sphinx alabaster pygments-pss "pyastbuilder[sphinx]>=0.0.8"
+          # The AST reference's diagrams need Graphviz's `dot`. Best effort:
+          # without it Sphinx warns and each diagram's text form still renders.
+          command -v dot >/dev/null || dnf install -y -q graphviz || yum install -y -q graphviz || true
+          # Install the wheel so autodoc can import the compiled extensions.
+          /tmp/docsenv/bin/pip install -q dist/*cp312*.whl
+          /tmp/docsenv/bin/python -c "import pssparser.ast, pssparser.core; print('compiled extensions importable')"
+          /tmp/docsenv/bin/python -m sphinx -b html docs _site 2>&1 | tee /tmp/sphinx.log
+          rm -rf _site/.doctrees
+      - name: Fail if autodoc could not import the package
+        # Sphinx exits 0 even when every autodoc import fails, so the exit code
+        # is not a sufficient check -- assert on the warnings instead.
+        run: |
+          n=$(grep -c "autodoc: failed to import" /tmp/sphinx.log || true)
+          if [ "$n" -gt 0 ]; then
+            echo "::error::$n autodoc imports failed -- the API reference would ship empty"
+            grep "autodoc: failed to import" /tmp/sphinx.log | head -5
+            exit 1
+          fi
+          echo "OK: no autodoc import failures"
+          echo "documented symbols: $(grep -c "sig-name descname" _site/reference_api_docs.html || echo 0)"
+      - name: Fail if the AST reference did not render
+        # docs/conf.py falls back to a stand-in when pyastbuilder's Sphinx
+        # support is missing; the stand-in would publish note-only pages.
+        run: |
+          grep -q 'id="astb-class-ExprBin"' _site/ast/expr.html \
+            || { echo "::error::docs/ast/ rendered without pyastbuilder's Sphinx support"; exit 1; }
+          echo "OK: AST reference rendered ($(grep -o 'id="astb-class-' _site/ast/*.html | wc -l) class entries)"
+      - name: Sanity-check the docs build
+        run: |
+          test -s _site/index.html \
+            || { echo "::error::no index.html in the docs build output"; exit 1; }
+          n=$(find _site -name '*.html' | wc -l)
+          echo "generated pages: $n"
+          [ "$n" -ge 32 ] || { echo "::error::only $n pages built; a known-good build produces 54 (local build, 2026-12-01)"; exit 1; }
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: build
+    if: github.server_url == 'https://github.com' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

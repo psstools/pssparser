@@ -8,13 +8,11 @@ Installing pssparser
 pssparser is most easily installed as a Python 
 package from PyPI. To install, run the following command:
 
-.. code:: bash
+.. code-block:: console
 
-   %  pip install pssparser
+   $ pip install pssparser
 
-.. note:: 
-    
-    Add instructions for building from source.
+Wheels are published for Linux, macOS and Windows, for Python 3.10 and newer.
 
 Trying pssparser
 ====================
@@ -22,8 +20,8 @@ Trying pssparser
 pssparser provides the `Parser` utility class to simplify
 the process of parsing and linking PSS content from a Python script.
 
-.. code:: Python
-    
+.. code-block:: python
+
    from pssparser import Parser
 
    parser = Parser()

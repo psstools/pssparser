@@ -1580,25 +1580,17 @@ jobs:
         python-version: '3.11'
     - name: Install Sphinx dependencies
       run: |
-        python -m pip install sphinx sphinx-rtd-theme "pyastbuilder[sphinx]>=0.0.8"
+        python -m pip install sphinx sphinx-rtd-theme pygments-pss "pyastbuilder[sphinx]>=0.0.8"
         # The AST reference's diagrams (docs/ast/) need Graphviz's `dot`.
         sudo apt-get install -y -q graphviz
     - name: Build Sphinx docs
       run: |
         sphinx-build -b html docs docs/_build/html
-    # A gh-pages deploy stood here, unconditional except for the branch,
-    # publishing https://psstools.github.io/pssparser/ on every master push.
-    # Deleted: dvkit.org owns documentation for this estate, and the docs job
-    # in .forgejo/workflows/ci.yml already uploads the real doc set as the
-    # `docs-psstools-pssparser` artifact for the host-side deploy to collect.
-    #
-    # That one is also the better doc set, and not by a little. It installs
-    # the built wheel first, because docs/conf.py uses autodoc to import
-    # pssparser.ast and pssparser.core -- compiled Cython extensions that do
-    # not exist in a source checkout. The build below is a bare `sphinx-build`
-    # over the source tree, so its API reference is empty, and Sphinx exits 0
-    # while producing it. Keeping it as a CI check is fine. Publishing it
-    # would have been publishing the emptier of the two.
+    # The gh-pages deploy that stood here is gone. Docs now publish to
+    # https://psstools.github.io/pssparser/ through pages.yml, which installs
+    # the built wheel first so autodoc can import the compiled extensions.
+    # This bare source-tree build (empty API reference, Sphinx still exits 0)
+    # stays only as a CI check.
     - name: Sanity-check the docs build
       run: |
         test -s docs/_build/html/index.html \
