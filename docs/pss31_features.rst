@@ -142,15 +142,11 @@ Diagnostics
 
 ``PSS108``–``PSS115``; see :ref:`core-marker-catalogue`.
 
-Known limits
-------------
+Limits and scoping
+------------------
 
-* A reference before its declaration inside a template is accepted.  The linker
-  order-checks declarations in no context at all, which is a missing capability
-  rather than a template defect (``known-issues.md`` P5-X1).
-* ``PSS113`` reports only what its classifier can call *definitely* non-scalar.
-  Member paths, subscripts, nested calls and user-defined types classify as
-  unknown and are not reported (P3-X6c).
-* A function that is pure only by virtue of an enclosing ``pure component`` is
-  still reported by ``PSS114``: the qualifier on a component is not recorded
-  (P5-X3).
+* A template local is visible from its declaration on. Naming it earlier in the
+  template is an error (``PSS002``).
+* ``PSS113`` reports only what is *definitely* not scalar, such as a field
+  whose declared type is a struct. Collections, member paths, subscripts and
+  nested calls are not classified, and nothing is reported for them.

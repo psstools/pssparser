@@ -3,10 +3,10 @@ AST Structure
 #############
 
 The PSS language is object-oriented, with some aspect-oriented features as well.
-The AST structure reflects this by maintaining both a logical and a physcial 
+The AST structure reflects this by maintaining both a logical and a physical 
 view of the content.
 
-Performing syntax parsing on a file results in a physcial AST structure, 
+Performing syntax parsing on a file results in a physical AST structure, 
 which is captured in an object of type `pssp::ast::IGlobalScope`. There 
 is a 1:1 relationship between file and `IGlobalScope` object.
 
@@ -22,22 +22,22 @@ within the logical "Symbol Tree".
 
 Let's look at an example.
 
-.. code:: pss
+.. code-block:: pss
 
     component pss_top {
         action Entry { }
     }
 
 
-.. code:: pss
+.. code-block:: pss
 
     extend component pss_top {
         action B { }
     }
 
-In this case, the RootSymbolTree will be structured as follows:
+In this case, the RootSymbolScope will be structured as follows:
 
-* RootSymbolTree
+* RootSymbolScope
     * children
         * pss_top : SymbolTypeScope
             * children
@@ -80,6 +80,6 @@ The consequence to know about: a ``SymbolRefPath`` is a chain of child indices
 read from the Symbol Tree, so a reference to a template-local variable records
 a path that cannot address its declaration.  Resolution during the walk is
 correct -- the scope is on the stack -- but following the recorded path
-afterwards lands somewhere unrelated.  See ``docs/design/known-issues.md``
-P5-X2.
+afterwards lands somewhere unrelated.  Do not follow a path that starts inside
+a template to one of the template's own variables.
 

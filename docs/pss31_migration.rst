@@ -7,11 +7,6 @@ This guide covers migrating from PSS 3.0 to PSS 3.1 with pssparser.
 PSS 3.1 is largely backward compatible with PSS 3.0. The exceptions are listed
 first, because they require source changes.
 
-.. note::
-
-   This guide is written incrementally as PSS 3.1 support lands. Sections are
-   added as each area of the parser is migrated.
-
 Breaking Changes
 ================
 
@@ -105,8 +100,8 @@ unrecognized annotation is checked — no parameter-name or constant-expression
 diagnostics are reported for it.
 
 Recognized annotations are checked: parameter names must exist on the
-annotation type (including inherited fields), and initializers must be constant
-expressions (``PSS102``).
+annotation type (including inherited fields; ``PSS002``), and initializers must
+be constant expressions (``PSS102``).
 
 Standard annotations
 --------------------
@@ -124,7 +119,7 @@ Standard annotations
 element; ``@code_doc`` attaches implementation-level text that a tool may emit
 as a comment in generated target code.
 
-pssparser's comment-derived docstrings (``--collect-docstrings``) continue to
+pssparser's comment-derived docstrings (``Parser(collect_docstrings=True)``) continue to
 work and are **not** merged with these annotations. When both are present, the
 comment is available through ``getDocstring()`` and the annotation through
 ``getAnnotations()``; neither overwrites the other. Consumers that want a single
@@ -204,10 +199,12 @@ treated as text — and the diagnostic names this workaround inline:
 
 .. code-block:: text
 
-    PSS109: malformed mustache expression: unexpected ','; if '{{' was
-    intended as literal text, separate the braces ('{ {')
+    t.pss:2:16: error: malformed mustache expression: unexpected ','
+     2 |  int m[2][2] = {{1,2},{3,4}};
+       |                ^~~~~~~~~~~~~
+      note: if '{{' was intended as literal text, separate the braces ('{ {')
 
-An unterminated ``{{`` reports ``PSS108`` and carries the same hint. Treating an
+This is ``PSS109``. An unterminated ``{{`` reports ``PSS108`` and carries the same hint. Treating an
 unparseable mustache as literal text would let a genuinely malformed
 ``{{ x + }}`` pass unnoticed, which is worse than failing on valid-looking C.
 
@@ -398,8 +395,10 @@ Type categories
 
 Two consequences:
 
-* ``monitor`` and ``numeric`` are accepted where they previously were not --
-  ``function void f(numeric n);`` and ``struct S<monitor M> { }``.
+* ``monitor`` and ``numeric`` are accepted where they previously were not, for
+  example in a template parameter: ``struct S<monitor M> { }``. A function
+  *parameter* of a type category, such as ``function void f(numeric n);``, is
+  for core-library functions only, and is an error in a model (``PSS136``).
 * **``ref struct`` is no longer legal.** ``struct`` is a plain category in 3.1,
   so it may not follow ``ref``. ``ref buffer``, ``ref action`` and the other ref
   categories are unaffected.
@@ -473,6 +472,8 @@ to be accepted; there is no plan to remove it.
 
 .. code-block:: pss
 
+    static const bool CFG = true;
+
     // Deprecated -- warns
     compile if (CFG) struct S { }
 
@@ -524,7 +525,9 @@ Two points that catch people out:
 
 * **Import is not re-export.** ``addr_reg_pkg`` imports ``std_pkg`` for its own
   declarations, but a model that writes only ``import addr_reg_pkg::*;`` and
-  then uses ``packed_s`` or ``sizeof_s`` needs ``import std_pkg::*;`` as well.
+  then calls ``print`` needs ``import std_pkg::*;`` as well. The exceptions
+  are ``packed_s``, ``sizeof_s`` and ``endianness_e``, which PSS 2.0 declared in
+  ``addr_reg_pkg``: they can be used through either package.
 * **Only** ``std_pkg`` **was ever implicitly visible.** Models that already use
   ``executor_pkg``, ``addr_reg_pkg`` or ``sync_pkg`` are unaffected, because
   they already had to import them.
@@ -594,14 +597,10 @@ The Annex C platform qualifiers have been applied: ``print``, ``add_region``,
 ``write8``–``write64``, ``read_bytes`` and ``write_bytes`` are now
 ``target function``.
 
-.. note::
-
-   The parser does not yet *enforce* platform availability — a ``solve``
-   function called from a target ``exec`` is accepted, and vice versa. The
-   declarations are correct; the check is not implemented. Writing
-   ``print(...)`` in an ``exec body`` is non-conforming PSS (21.1 provides
-   ``message()`` for the target platform) and will be rejected when the check
-   lands, so it is worth correcting now.
+Calls across the platform boundary are errors (``PSS144``): a ``solve`` function
+called from ``body``, ``run_start`` or ``run_end``, and a ``target`` function
+called from a solve exec. See :ref:`stdlib-qualifiers` for what is not covered,
+including the one exception, ``print``.
 
 ``set_executor``
 ----------------
@@ -617,6 +616,6 @@ does.
 See Also
 ========
 
-* :doc:`checker_plugin_guide` — the full marker catalogue, including the
-  ``PSS100``–``PSS107`` band used by the PSS 3.1 diagnostics.
+* :doc:`markers` — the full marker catalogue, including the diagnostics named on
+  this page.
 * :doc:`pss30_migration` — migrating from PSS 2.x to PSS 3.0.

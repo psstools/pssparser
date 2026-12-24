@@ -2,23 +2,13 @@
 PSS 3.0 API Documentation
 ################################
 
-This document describes the API additions for PSS 3.0 support in pssparser.
+This page shows how to walk the AST nodes of the PSS 3.0 features.
 
 AST Nodes for PSS 3.0
 ======================
 
 Monitor AST Nodes
 -----------------
-
-.. note::
-
-   This section previously documented properties (``monitor.activities``,
-   ``monitor.constraints``, ``traversal.action_ref``), constructors
-   (``ast.Monitor("MyMonitor")``) and C++ accessors (``getIsAbstract()``) that
-   the parser has never had, alongside a PSS syntax it has never accepted. It
-   has been rewritten against the implementation. Node reference material lives
-   in :doc:`reference_api_docs`; this section covers only what is specific to
-   walking a monitor.
 
 Monitor
 ^^^^^^^
@@ -92,27 +82,19 @@ an anonymous monitor body -- a ``Scope`` whose members are reached through
 
 Both statements appear only as a ``component_body_item``.
 
-.. note::
-
-   Earlier text here said the two forms parsed and built nothing, which was
-   true. The classes that existed for them described something else: the
-   reference form held an ``ExprRefPath``, as if ``cover`` named an instance,
-   and the inline form held one ``ScopeChild`` rather than a body.
-
 String Enhancement AST Nodes
 -----------------------------
 
 StringMethodId
 ^^^^^^^^^^^^^^
 
-Enumeration of string methods (Section 7.6 of PSS 3.0 spec); its values are
+Enumeration of string methods (Section 7.6 of the PSS 3.0 spec); its values are
 listed at :astb:enum:`StringMethodId`.
 
 .. note::
 
    ``ExprMemberPathElem.string_method_id`` is never set: the parser and the
-   linker leave it ``StringMethod_None`` (known issue AB-1 in
-   ``docs/design/known-issues.md``). Recognise a string method by the path
+   linker leave it ``StringMethod_None``. Recognise a string method by the path
    element's name, as below.
 
 Substrings
@@ -121,14 +103,6 @@ Substrings
 A substring (Section 7.6.2 of the PSS 3.0 spec) has no node of its own. It is
 a *slice on a path element*: ``s[0..4]`` is an ``ExprMemberPathElem`` for
 ``s`` carrying an ``ExprSliceRange`` in its ``subscript`` list.
-
-.. note::
-
-   Earlier versions of this document described an ``ExprSubstring`` class with
-   ``target`` / ``start`` / ``end``. That class existed in the schema but the
-   builder never constructed it -- a consumer that matched on it would never
-   have fired. It was removed in pssparser 3.1.1; see the migration note in
-   ``CHANGELOG.md``.
 
 Which endpoints are set records how the substring was written: ``[a..b]``
 sets both, ``[a..]`` sets only ``lower``, and ``[..b]`` sets only ``upper``.
@@ -169,7 +143,7 @@ ProceduralStmtRandomize
 ^^^^^^^^^^^^^^^^^^^^^^^
 
 Represents a procedural randomization statement, ``randomize a, b with {
-...}`` (Section 16.6.6 of PSS 3.0 spec): the variables in ``targets``, in
+...}`` (Section 16.4.6 of the PSS 3.0 spec): the variables in ``targets``, in
 source order, and any inline constraints in ``constraints``. Its fields are
 listed at :astb:class:`ProceduralStmtRandomize`; in each API:
 
@@ -191,7 +165,7 @@ Activity Atomic Block AST Nodes
 ActivityAtomicBlock
 ^^^^^^^^^^^^^^^^^^^
 
-Represents an atomic activity block (Section 22.6.7 of PSS 3.0 spec). The
+Represents an atomic activity block (Section 12.3.7 of the PSS 3.0 spec). The
 braced block it runs atomically is its ``body``, an ``ActivitySequence``
 whose ``getChildren()`` are the statements. See
 :astb:class:`ActivityAtomicBlock`.
@@ -200,69 +174,6 @@ whose ``getChildren()`` are the statements. See
 
     for stmt in atomic.getBody().getChildren():
         ...
-
-Visitor API
-===========
-
-The visitor API has been extended to support PSS 3.0 constructs.
-
-C++ Visitor Interface
----------------------
-
-**Header**: ``src/AstBuilderInt.h``
-
-Monitor Visitors
-^^^^^^^^^^^^^^^^
-
-.. code-block:: cpp
-
-    class AstBuilderInt : public PSSParserBaseVisitor {
-    public:
-        // Monitor declaration
-        virtual antlrcpp::Any visitMonitor_declaration(
-            PSSParser::Monitor_declarationContext *ctx) override;
-        
-        // Abstract monitor
-        virtual antlrcpp::Any visitAbstract_monitor_declaration(
-            PSSParser::Abstract_monitor_declarationContext *ctx) override;
-        
-        // Monitor activity
-        virtual antlrcpp::Any visitMonitor_activity_declaration(
-            PSSParser::Monitor_activity_declarationContext *ctx) override;
-        
-        // Activity statements
-        virtual antlrcpp::Any visitMonitor_activity_sequence_block_stmt(
-            PSSParser::Monitor_activity_sequence_block_stmtContext *ctx) override;
-        
-        virtual antlrcpp::Any visitMonitor_activity_concat_stmt(
-            PSSParser::Monitor_activity_concat_stmtContext *ctx) override;
-        
-        virtual antlrcpp::Any visitMonitor_activity_eventually_stmt(
-            PSSParser::Monitor_activity_eventually_stmtContext *ctx) override;
-        
-        virtual antlrcpp::Any visitMonitor_activity_schedule_stmt(
-            PSSParser::Monitor_activity_schedule_stmtContext *ctx) override;
-        
-        // Cover statement
-        virtual antlrcpp::Any visitCover_stmt(
-            PSSParser::Cover_stmtContext *ctx) override;
-    };
-
-Procedural Randomization Visitor
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-.. code-block:: cpp
-
-    virtual antlrcpp::Any visitProcedural_randomization_stmt(
-        PSSParser::Procedural_randomization_stmtContext *ctx) override;
-
-Activity Atomic Block Visitor
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-.. code-block:: cpp
-
-    virtual antlrcpp::Any visitActivity_atomic_block_stmt(
-        PSSParser::Activity_atomic_block_stmtContext *ctx) override;
 
 Python API Integration
 ======================
@@ -364,9 +275,7 @@ Traversing Monitor Activities
     #include "pssp/ast/IMonitor.h"
 
     // A monitor's body is its children, and each activity block holds its
-    // statements the same way. There is no getActivities()/getActivity() pair;
-    // the earlier version of this page documented one, along with a
-    // getIsAbstract() spelling the generator does not produce.
+    // statements the same way.
     void processMonitor(ast::IMonitor *monitor) {
         bool is_abstract = monitor->getIs_abstract();
 
@@ -401,14 +310,6 @@ Building a monitor AST is not a supported use of this library: the factory
 exists for the parser, and a hand-built monitor will not carry the source
 locations or symbol tables the linker requires. Parse PSS source instead.
 
-
-Best Practices
-==============
-
-1. **Use Factory Methods**: Create AST nodes via ``ast::getFactory()``
-2. **Check Node Types**: Use ``dynamic_cast`` or ``isinstance`` before accessing type-specific properties
-3. **Handle Null References**: PSS 3.0 reference types can be null
-4. **Validate Contexts**: Check semantic rules (e.g., yield only in target exec)
 
 Error Handling
 ==============
@@ -446,14 +347,6 @@ AST Validation
         
         # Additional validation...
 
-Performance Considerations
-==========================
-
-* **AST Size**: Monitor AST nodes add ~10% to AST size for typical models
-* **Parse Time**: PSS 3.0 constructs parse efficiently (< 5% overhead)
-* **Memory**: Monitor activities use minimal additional memory
-* **Linking**: Reference collections link as efficiently as standard collections
-
 Thread Safety
 =============
 
@@ -473,11 +366,6 @@ The parser is **not thread-safe**. Use separate parser instances per thread:
         threading.Thread(target=parse_in_thread, args=(content1,)),
         threading.Thread(target=parse_in_thread, args=(content2,))
     ]
-
-Deprecations
-============
-
-No APIs are deprecated in PSS 3.0 support. All PSS 2.x APIs remain available.
 
 See Also
 ========

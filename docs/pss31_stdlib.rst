@@ -54,14 +54,12 @@ unrecognized annotation to be disregarded rather than to fail the build.
 
 Import is not re-export. ``addr_reg_pkg`` imports ``std_pkg`` for its own
 declarations, but a model that writes ``import addr_reg_pkg::*;`` and then
-uses ``packed_s`` or ``sizeof_s`` still needs ``import std_pkg::*;`` of its
-own.
+calls ``print`` still needs ``import std_pkg::*;`` of its own. Three types are
+an exception, because PSS 2.0 declared them in ``addr_reg_pkg``: ``packed_s``,
+``sizeof_s`` and ``endianness_e`` can be used through either package (21.13).
 
-.. note::
-
-   Before 2026-09-22 this implementation made ``std_pkg`` — and only
-   ``std_pkg`` — visible from the root scope with no import, a non-portable
-   superset of the standard. See :doc:`pss31_migration`.
+Older pssparser releases made ``std_pkg`` visible with no import. See
+:ref:`migration-corelib-import` if a model relied on that.
 
 ``std_pkg``
 -----------
@@ -79,8 +77,8 @@ String formatting and output (21.1)
                           string format_str, type... args);
 
 ``format`` and ``print`` are **solve-platform only**; ``message`` is the
-facility for target exec blocks. See :ref:`stdlib-qualifiers` — the parser
-does not yet enforce this.
+facility for target exec blocks. See :ref:`stdlib-qualifiers` for what the
+parser checks.
 
 File operations (21.2)
 ~~~~~~~~~~~~~~~~~~~~~~
@@ -152,12 +150,8 @@ Twenty-two ``pure function float64`` math functions are declared: ``log``,
     pure function bit     float_sign(float64 fv);
     pure function float64 to_float(bit[52] mantissa, bit[11] exp, bit sign);
 
-.. warning::
-
-   These declarations parse and link, but a consumer reading a ``float64``
-   field out of the AST still gets a null-typed field: the Python AST builder
-   has no ``DataTypeFloat``. See ``P1-G2a`` in
-   ``docs/design/known-issues.md``.
+In the AST, a ``float32`` or ``float64`` field has the type ``DataTypeFloat``;
+``getIs_float64()`` tells the two apart.
 
 Annotations (21.6)
 ~~~~~~~~~~~~~~~~~~
@@ -179,9 +173,8 @@ Core data types
         static const int nbits  = /* implementation-specific */;
     };
 
-``sizeof_s`` is declared in ``std_pkg`` per 21.13.2. ``addr_reg_pkg`` imports
-``std_pkg``, which is what makes it reachable through
-``import addr_reg_pkg::*;`` as PSS 2.0 code expects.
+All three are also reachable through ``import addr_reg_pkg::*;``, as PSS 2.0
+code expects.
 
 ``executor_pkg``
 ----------------
@@ -407,18 +400,27 @@ All four are ``target`` functions: callable from ``body``, ``run_start``,
 
 .. _stdlib-qualifiers:
 
-What is *not* enforced
-----------------------
+Platform checks
+---------------
 
 The declarations above carry the ``solve``, ``target`` and ``pure``
-qualifiers Annex C gives them, but **platform availability is not checked**.
-A ``solve`` function called from a target ``exec`` is accepted, and a
-``target`` function called from a solve ``exec`` likewise. Writing
-``print(...)`` in an ``exec body`` is non-conforming PSS and will be rejected
-when the check lands. Tracked as ``CL-S4`` in
-``docs/design/known-issues.md``.
+qualifiers Annex C gives them, and calls are checked against them. Calling a
+``solve`` function from ``body``, ``run_start`` or ``run_end``, or a ``target``
+function from a solve exec such as ``post_solve`` or ``init_up``, is an error
+(``PSS144``):
 
-``pure`` *is* checked, in the contexts where the LRM requires it — see
+.. code-block:: text
+
+    error: 'format' is a solve function and cannot be called from exec body, which is target code (LRM 20.2.1.3)
+
+Two cases are not reported:
+
+* ``print(...)`` in an ``exec body``. The standard does not allow it, but many
+  existing models do it. Use ``message()`` in portable PSS.
+* An indirect call, through a function that has no qualifier of its own. Only
+  direct calls are judged.
+
+``pure`` is checked too, in the contexts where the LRM requires it — see
 ``PSS114`` in :doc:`markers`.
 
 Departures from Annex C
@@ -448,5 +450,4 @@ See Also
 
 * :doc:`pss31_migration` — what changed, and what it breaks.
 * :doc:`pss31_features` — the PSS 3.1 language features.
-* ``docs/design/core-library-conformance-plan.md`` — the Annex C alignment
-  work, and what remains.
+* :doc:`markers` — every diagnostic, with its rule in the standard.

@@ -9,16 +9,16 @@ collections, and platform qualifiers.
 Overview
 ========
 
-PSS 3.0 (Portable Test and Stimulus Standard Version 3.0, August 2024) adds
-several significant enhancements to PSS 2.x:
+PSS 3.0 (August 2024) added these to PSS 2.1:
 
-* **Monitors** - Behavioral coverage constructs for observing action execution
-* **String enhancements** - String methods and substring operator
-* **Reference collections** - Collections containing reference types
-* **Procedural randomization** - Randomize statements in procedural blocks
-* **Activity atomic blocks** - Atomic execution blocks in activities
-* **Yield statements** - Control flow yield in target execution
-* **Platform qualifiers** - Target/solve qualifiers on functions
+* **Monitors** - behavioral coverage of how actions execute
+* **String methods** and the sub-string operator
+* **Collections of references**
+* **Yield statements** - cooperative multitasking in target code
+* **Platform qualifiers** - ``target`` and ``solve`` on functions
+
+This page also covers procedural randomization and atomic activity blocks,
+which are part of PSS 3.0 but were not new in it.
 
 Monitors and Behavioral Coverage
 =================================
@@ -42,8 +42,8 @@ Monitors can be used in cover statements to specify behavioral coverage goals:
 .. code-block:: pss
 
     component pss_top {
-        action A { }
-        
+        monitor BasicMonitor { }
+
         cover BasicMonitor;
     }
 
@@ -66,7 +66,8 @@ Monitor Activities
 ------------------
 
 Monitor activities describe temporal patterns of action execution using
-temporal operators:
+temporal operators. In the examples, ``A``, ``B`` and similar names are actions
+declared elsewhere: ``do A;`` names an action type, and ``a;`` a handle.
 
 **Sequence Blocks**
 
@@ -92,9 +93,9 @@ Activities that must execute in immediate succession:
         activity {
             concat {
                 // First activity
-                action_a;
+                do A;
                 // Second activity  
-                action_b;
+                do B;
             }
         }
     }
@@ -122,8 +123,8 @@ Activities that overlap in time:
     monitor OverlapMonitor {
         activity {
             overlap {
-                action_a;
-                action_b;
+                do A;
+                do B;
             }
         }
     }
@@ -137,8 +138,8 @@ Unordered concurrent activities:
     monitor ScheduleMonitor {
         activity {
             schedule {
-                action_a;
-                action_b;
+                do A;
+                do B;
             }
         }
     }
@@ -152,8 +153,8 @@ Exactly one of the alternatives must be observed. At least two are required:
     monitor SelectMonitor {
         activity {
             select {
-                fast_path;
-                slow_path;
+                do FastPath;
+                do SlowPath;
             }
         }
     }
@@ -207,11 +208,7 @@ There are two forms, each optionally labeled:
         }
     }
 
-.. note::
-
-   Earlier versions of this page also documented ``cover MyMonitor ref;`` and
-   ``cover "label" MyMonitor;``. Neither is PSS: the first is rejected, and a
-   label is a bare identifier followed by ``:``, not a string literal.
+A label is a bare identifier followed by ``:``, not a string literal.
 
 The reference form builds a ``CoverStmtReference`` naming a monitor *type*;
 the inline form builds a ``CoverStmtInline``, whose members are reached through
@@ -259,7 +256,8 @@ from resolving ``T``.
 String Enhancements
 ===================
 
-PSS 3.0 adds string methods and a substring operator for string manipulation.
+PSS 3.0 adds string methods and a sub-string operator. A call to any other
+method, or one with the wrong number of arguments, is an error.
 
 String Methods
 --------------
@@ -275,7 +273,7 @@ Returns the length of the string as an integer:
     string s = "hello";
     int len = s.size();  // Returns 5
 
-**find(substring [, start])**
+**find(sub_str [, first_pos])**
 
 Returns the index of the first occurrence of substring, or -1 if not found:
 
@@ -285,23 +283,24 @@ Returns the index of the first occurrence of substring, or -1 if not found:
     int idx = s.find("world");      // Returns 6
     int idx2 = s.find("world", 7);  // Returns -1 (not found after index 7)
 
-**find_last(substring [, start])**
+**find_last(sub_str [, first_pos])**
 
-Returns the index of the last occurrence of substring:
+Returns the index of the last occurrence, searching backwards from
+``first_pos`` (by default, the end of the string):
 
 .. code-block:: pss
 
     string s = "hello hello";
     int idx = s.find_last("hello");  // Returns 6
 
-**find_all(substring)**
+**find_all(sub_str)**
 
-Returns an array of all indices where substring occurs:
+Returns a list of all indices where ``sub_str`` occurs:
 
 .. code-block:: pss
 
     string s = "hello hello";
-    array<int, 1> indices = s.find_all("ll");  // Returns [2, 8]
+    list<int> indices = s.find_all("ll");  // Returns {2, 8}
 
 **lower()**
 
@@ -323,21 +322,21 @@ Returns an uppercase version of the string:
 
 **split(delimiter)**
 
-Splits the string on the delimiter and returns an array of substrings:
+Splits the string on the delimiter and returns a list of substrings:
 
 .. code-block:: pss
 
     string s = "a,b,c";
-    array<string, 1> parts = s.split(",");  // Returns ["a", "b", "c"]
+    list<string> parts = s.split(",");  // Returns {"a", "b", "c"}
 
 **chars()**
 
-Returns an array of single-character strings:
+Returns the character codes, as a list of ``bit[8]``:
 
 .. code-block:: pss
 
     string s = "abc";
-    array<string, 1> chars = s.chars();  // Returns ["a", "b", "c"]
+    list<bit[8]> codes = s.chars();  // Returns {97, 98, 99}
 
 Substring Operator
 ------------------
@@ -366,6 +365,9 @@ The substring operator ``[start..end]`` extracts a substring:
 
     string s = "hello";
     string ch = s[0];  // Returns "h"
+
+A sub-string cannot be assigned to: ``s[0..1] = "ab";`` is an error
+(``PSS122``).
 
 Reference Collections
 =====================
@@ -432,36 +434,44 @@ Reference types can be null:
 Procedural Randomization
 ========================
 
-The ``randomize`` statement performs procedural randomization in exec blocks.
+The ``randomize`` statement picks new random values in procedural code.
 
 Basic Randomization
 -------------------
 
 .. code-block:: pss
 
-    action my_action {
-        int x;
-        
-        exec body {
-            randomize(x);
+    component pss_top {
+        action my_action {
+            exec body {
+                int x;
+                randomize x;
+            }
         }
     }
 
 Randomization with Constraints
 -------------------------------
 
+Several variables can be randomized together, with constraints that relate
+them:
+
 .. code-block:: pss
 
-    action my_action {
-        int x;
-        
-        exec body {
-            randomize(x) {
-                x > 0;
-                x < 100;
+    component pss_top {
+        action my_action {
+            exec body {
+                int x;
+                int y;
+                randomize x, y with {
+                    x > 0;
+                    y > x;
+                };
             }
         }
     }
+
+There are no parentheses around the variables.
 
 Activity Atomic Blocks
 ======================
@@ -489,13 +499,18 @@ the scheduler to run other activities.
 
 .. code-block:: pss
 
-    action my_action {
-        exec target {
-            // Do some work
-            yield;  // Suspend and allow scheduler to run
-            // Continue work
+    component pss_top {
+        action my_action {
+            exec body {
+                // Do some work
+                yield;  // Let other activities run
+                // Continue work
+            }
         }
     }
+
+``yield`` in solve code, such as ``exec post_solve`` or a ``solve`` function, is
+an error (``PSS143``).
 
 Platform Qualifiers
 ===================
@@ -530,51 +545,22 @@ A function can be marked with both qualifiers:
 
     import target solve function int utility_func(int x);
 
-Limitations and Known Issues
-=============================
+A call that crosses the boundary, such as a ``target`` function called from
+``exec post_solve``, is an error (``PSS144``). Only direct calls are judged: a
+call made through an unqualified function is not reported.
 
-The following limitations currently exist:
+What is not checked
+===================
 
-1. **Semantic Validation**: While all PSS 3.0 constructs parse correctly,
-   some semantic validation is not yet implemented:
-   
-   - Monitor field restrictions (only action/monitor handles, static const)
-   - Yield statement context validation (target exec blocks only)
-   - Platform qualifier transitive validation
-   
-2. **AST Representation**: Some constructs use simplified AST representations:
-
-   - Substring operations currently use subscript mechanism
-   - May be enhanced in future versions
-
-3. **Monitor semantics are not checked**: every monitor construct is now
-   represented in the AST, but nothing yet verifies that a ``cover``
-   statement's target names a monitor type rather than some other type, or
-   that an abstract monitor is not covered directly.
-
-.. note::
-
-   This section previously claimed that "all PSS 3.0 constructs parse
-   correctly" and that AST-copy warnings were "benign ... do not affect
-   functionality". Neither was accurate. Every monitor activity body was
-   discarded during AST construction -- the source parsed, and the consumer
-   received a monitor with an empty activity. And an AST-copy gap is not
-   benign: it fails the specialization of a parameterized type and reports an
-   error, which is what happened to every parameterized monitor.
-
-   Both are fixed. The lesson kept from it: "parses correctly" is not a
-   statement about the AST, and this page should not make one without a test
-   that walks the nodes.
+* That a ``cover`` statement names a monitor. ``cover A;`` is accepted when
+  ``A`` is an action.
+* That a covered or instantiated monitor is not abstract.
 
 Migration from PSS 2.x
 ======================
 
-PSS 3.0 is largely backward compatible with PSS 2.x. Key considerations:
-
-1. All PSS 2.x constructs continue to work
-2. New keywords (monitor, yield, randomize, atomic) are reserved
-3. String methods are additive - no breaking changes
-4. Reference collections extend existing collection types
+Most PSS 2.x sources need no change. The exception is an identifier that is now
+a reserved word. See :doc:`pss30_migration`.
 
 See Also
 ========

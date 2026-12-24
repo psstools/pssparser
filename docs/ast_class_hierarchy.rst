@@ -193,8 +193,8 @@ Monitor Hierarchy (PSS 3.0)
 .. astb:inheritance-tree:: CoverStmtReference
    :model: pss
 
-The five braced forms split from MonitorActivityStmt because they introduce a
-scope; the two branches meet at ScopeChild. A field holding an arbitrary
+The five braced forms and ``eventually`` split from MonitorActivityStmt because
+they introduce a scope; the two branches meet at ScopeChild. A field holding an arbitrary
 monitor activity statement -- ``MonitorActivityEventually.body``, for one --
 must therefore be typed ``ScopeChild``. This mirrors the action-activity side,
 where ``ActivityLabeledScope`` and ``ActivityLabeledStmt`` split the same way
@@ -307,7 +307,7 @@ Traversing the Tree
 **Use Scope classes when:**
 
 - You need to iterate over children
-- You're building the physical AST structure
+- You need the declarations as each file wrote them
 - You're walking the parse tree
 
 **Use SymbolScope classes when:**
@@ -316,10 +316,12 @@ Traversing the Tree
 - You're doing semantic analysis
 - You need cross-reference information
 
-Creating New Nodes
-==================
+Which Node Represents What
+==========================
 
-**For declarations, use:**
+The parser creates the nodes. Creating them from Python is not supported.
+
+**Declarations:**
 
 - ``Action`` for action declarations
 - ``Component`` for components
@@ -327,23 +329,22 @@ Creating New Nodes
 - ``Field`` for data members
 - ``EnumDecl`` for enumerations
 
-**For executable code, use:**
+**Executable code:**
 
 - ``ActivitySequence`` / ``ActivityParallel`` for control flow
 - ``ExecBlock`` with ``ProceduralStmt*`` for procedural code
 - ``ConstraintBlock`` with ``ConstraintStmt*`` for constraints
 
-**For expressions, use:**
+**Expressions:**
 
 - ``ExprBin`` for binary operations
 - ``ExprId`` for identifiers
 - ``ExprNumber`` / ``ExprBool`` / ``ExprString`` for literals
 - ``ExprRefPath`` for member access
 
-Type Annotations
-================
+Field Types
+===========
 
-**For field types, use:**
 
 - ``DataTypeInt`` for integers/bits
 - ``DataTypeBool`` for booleans
@@ -358,7 +359,8 @@ Common Design Patterns
 Visitor Pattern
 ===============
 
-Implement ``visit()`` methods for each node type:
+Dispatch on the class name. (:doc:`ast_usage_guide` shows the built-in
+``ast.VisitorBase``, which reaches every node, not only children of scopes.)
 
 .. code-block:: python
 
