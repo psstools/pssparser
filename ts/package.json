@@ -9,7 +9,7 @@
     "url": "git+https://github.com/psstools/pssparser.git",
     "directory": "ts"
   },
-  "homepage": "https://github.com/psstools/pssparser#readme",
+  "homepage": "https://psstools.github.io/pssparser/",
   "bugs": {
     "url": "https://github.com/psstools/pssparser/issues"
   },
